@@ -52,13 +52,15 @@ SNOMED_TO_CLASS = {
 
 # PTB-XL SCP code -> kelas (pemetaan aproksimasi untuk kode yang punya padanan)
 SCP_TO_CLASS = {
-    "NORM": "NSR", "AFIB": "AF", "AFLT": "AFL", "SBRAD": "SB", "STACH": "STach",
-    "SARRH": "SA", "CRBBB": "CRBBB", "IRBBB": "IRBBB", "CLBBB": "LBBB", "ILBBB": "LBBB",
+    "NORM": "NSR", "SR": "NSR", "AFIB": "AF", "AFLT": "AFL", "SBRAD": "SB", "STACH": "STach",
+    "SARRH": "SA", "CRBBB": "CRBBB", "IRBBB": "IRBBB", "CLBBB": "LBBB",
     "LAFB": "LAnFB", "1AVB": "IAVB", "PVC": "PVC", "PAC": "PAC", "LNGQT": "LQT",
-    "INVT": "TInv", "QWAVE": "QAb", "NDT": "TAb", "NST_": "TAb", "LOWT": "TAb",
+    "INVT": "TInv", "QWAVE": "QAb", "NDT": "TAb", "LOWT": "TAb",
     "IVCD": "NSIVCB", "LVOLT": "LQRSV", "PACE": "PR", "LPR": "LPR",
 }
 # ABQRS (abnormal QRS) sengaja tidak dipetakan: bukan "Q wave abnormal" (QAb).
+# SR (irama sinus) -> NSR agar artinya sama dengan kode SNOMED 426783006 di Chapman/G12EC.
+# ILBBB (LBBB inkomplet) dan NST_ (perubahan ST non-spesifik) tidak dipetakan: bukan LBBB komplet / bukan kelainan T.
 # Deviasi sumbu jantung PTB-XL ada di kolom heart_axis, bukan di scp_codes.
 AXIS_TO_CLASS = {"LAD": "LAD", "ALAD": "LAD", "RAD": "RAD", "ARAD": "RAD"}
 
