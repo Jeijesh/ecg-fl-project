@@ -101,6 +101,8 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
             "seed": int(os.environ.get("SEED", 42)),
             "optimizer": os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),   # "adam" atau "sgd"
         }
+        if os.environ.get("USE_BF16", "0") == "1":
+            cfg["bf16"] = True
         smoke = int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0)
         if smoke > 0:
             cfg["smoke_max_batches"] = smoke   # hanya untuk uji alur; run ditandai smoke dan tidak dianalisis
@@ -253,6 +255,8 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "optimizer": optimizer_used,
         "model": "resnet1d",
     }
+    if os.environ.get("USE_BF16", "0") == "1":
+        config["bf16"] = True   # dicatat agar hasil bisa ditelusuri; client tetap fp32 jika CPU tak mendukung
     if int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0) > 0:
         config["smoke"] = True
         config["smoke_max_batches"] = int(os.environ["SMOKE_MAX_BATCHES"])

@@ -41,6 +41,15 @@ def set_seed(seed: int = 42):
         torch.cuda.manual_seed_all(seed)
 
 
+def _cpu_supports_bf16() -> bool:
+    """True bila CPU punya instruksi bf16 (AMX / AVX512-BF16); tanpa itu bf16 justru lebih lambat."""
+    try:
+        flags = open("/proc/cpuinfo").read()
+        return any(f in flags for f in ("amx_bf16", "avx512_bf16"))
+    except Exception:
+        return False
+
+
 def _effective_cpu_count() -> int:
     """Jumlah core yang benar-benar tersedia (affinity + kuota cgroup/Docker), bisa di-override TORCH_THREADS."""
     env = os.environ.get("TORCH_THREADS")
@@ -175,6 +184,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         # Status tracking untuk Dashboard & estimasi waktu nyata
         self.current_status = "online"
         self.current_detail = "Online (Standby)"
+        self.use_bf16 = False
         self.current_round = 0
         self.current_epoch = 0
         self.current_batch = 0
@@ -348,6 +358,14 @@ class ECGFlowerClient(fl.client.NumPyClient):
         if smoke:
             print(f"🧪 SMOKE MODE: maksimum {smoke} batch per loader (hasil bukan untuk analisis)", flush=True)
 
+        # bf16 autocast (opsional, dari server). Hanya aktif jika CPU mendukung; selain itu tetap fp32.
+        want_bf16 = bool(config.get("bf16", False))
+        self.use_bf16 = want_bf16 and _cpu_supports_bf16()
+        if want_bf16 and not self.use_bf16:
+            print("⚠️ bf16 diminta tetapi CPU tidak mendukung AMX/AVX512-BF16; tetap fp32.", flush=True)
+        elif self.use_bf16:
+            print("⚡ bf16 autocast aktif untuk pelatihan.", flush=True)
+
         # Optimizer lokal dipilih dari konfigurasi server ("adam" atau "sgd" tanpa momentum)
         opt_name = str(config.get("optimizer", "adam")).lower()
         if server_round == 1 or getattr(self, "_opt_name", None) != opt_name:
@@ -415,11 +433,13 @@ class ECGFlowerClient(fl.client.NumPyClient):
                 x, y = x.to(self.device), y.to(self.device)
 
                 if self.strategy == "fedsol":
-                    loss = self.fedsol_opt.step(x, y, self.criterion)
+                    with torch.autocast("cpu", dtype=torch.bfloat16, enabled=self.use_bf16):
+                        loss = self.fedsol_opt.step(x, y, self.criterion)
                 else:
                     self.optimizer.zero_grad()
-                    logits = self.model(x)
-                    loss = self.criterion(logits, y)
+                    with torch.autocast("cpu", dtype=torch.bfloat16, enabled=self.use_bf16):
+                        logits = self.model(x)
+                    loss = self.criterion(logits.float(), y)
 
                     # Penalti proksimal untuk FedProx: (mu/2) * ||w - w^t||^2
                     if self.strategy == "fedprox":

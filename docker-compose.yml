@@ -61,6 +61,7 @@ services:
       HOST: 0.0.0.0
       PORT: 8501
       RESULTS_DIR: /app/results
+      USE_BF16: ${USE_BF16:-0}                     # 1 = bf16 autocast (hanya jika CPU client mendukung)
       SMOKE_MAX_BATCHES: ${SMOKE_MAX_BATCHES:-0}   # >0 hanya untuk uji alur cepat
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8501/api/strategies"]
