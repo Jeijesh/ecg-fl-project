@@ -16,13 +16,14 @@ mkdir -p logs
 NUM_ROUNDS=${NUM_ROUNDS:-40}
 LEARNING_RATE_SGD=${LEARNING_RATE_SGD:-0.03}   # ganti dengan hasil pemilihan lr SGD (langkah 6d)
 SEEDS=${SEEDS:-"42 43 44"}
+MODEL_WIDTH=${MODEL_WIDTH:-64}                 # lebar ResNet1D (base_filters): 64/48/32/24/16
 
 run() {  # run <optimizer> <strategi> <log>
   docker exec \
     -e NUM_ROUNDS="$NUM_ROUNDS" -e LOCAL_EPOCHS=1 -e BATCH_SIZE=128 \
     -e LEARNING_RATE=0.001 -e LEARNING_RATE_SGD="$LEARNING_RATE_SGD" \
     -e PROXIMAL_MU=0.01 -e FEDBB_ALPHA=0.5 -e FEDBB_USE_PNB=1 -e FEDSOL_RHO=0.05 \
-    -e DATA_SPLIT_SEED=42 -e SEED="$SEED" -e LOCAL_OPTIMIZER="$1" \
+    -e DATA_SPLIT_SEED=42 -e MODEL_WIDTH="$MODEL_WIDTH" -e SEED="$SEED" -e LOCAL_OPTIMIZER="$1" \
     "$CONTAINER" python3 -m src.server --strategy "$2" --rounds "$NUM_ROUNDS" --min_clients 3 \
     2>&1 | tee -a "logs/$3"
 }
