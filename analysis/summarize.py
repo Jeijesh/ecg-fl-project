@@ -18,6 +18,8 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
     if m.get("status") != "completed":
         continue
     cfg = m.get("config", {})
+    if cfg.get("smoke"):
+        continue   # run uji alur, bukan hasil eksperimen
     rounds = [r for r in m["rounds"]
               if r.get("global", {}).get("f1_macro") is not None
               and r["global"].get("test_f1_macro") is not None]

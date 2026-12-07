@@ -101,6 +101,9 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
             "seed": int(os.environ.get("SEED", 42)),
             "optimizer": os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),   # "adam" atau "sgd"
         }
+        smoke = int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0)
+        if smoke > 0:
+            cfg["smoke_max_batches"] = smoke   # hanya untuk uji alur; run ditandai smoke dan tidak dianalisis
         if strategy_name == "scaffold":
             cfg["optimizer"] = "sgd"   # SCAFFOLD (Karimireddy dkk., 2020) memakai SGD tanpa momentum
         if cfg["optimizer"] == "sgd":
@@ -250,6 +253,9 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "optimizer": optimizer_used,
         "model": "resnet1d",
     }
+    if int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0) > 0:
+        config["smoke"] = True
+        config["smoke_max_batches"] = int(os.environ["SMOKE_MAX_BATCHES"])
     if strategy_name.lower() == "fedprox":
         config["proximal_mu"] = float(os.environ.get("PROXIMAL_MU", 0.01))
     elif strategy_name.lower() == "fedbb":

@@ -136,6 +136,8 @@ def build_analysis():
         if not rds:
             continue
         cfg = r.get("config", {})
+        if cfg.get("smoke"):
+            continue   # run uji alur tidak masuk analisis
         strat = r["strategy"]
         label = strat + ("-sgd" if cfg.get("optimizer") == "sgd" and strat != "scaffold" else "")
         if strat == "fedbb" and not cfg.get("use_pnb", True):

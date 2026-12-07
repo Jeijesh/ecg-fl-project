@@ -88,9 +88,12 @@ class FastTensorLoader:
         self.shuffle = shuffle
         self.drop_last = drop_last
 
+    max_batches = 0   # >0: hanya untuk smoke test (uji alur cepat)
+
     def __len__(self):
         n = len(self.signals)
-        return n // self.batch_size if self.drop_last else (n + self.batch_size - 1) // self.batch_size
+        k = n // self.batch_size if self.drop_last else (n + self.batch_size - 1) // self.batch_size
+        return min(k, self.max_batches) if self.max_batches > 0 else k
 
     def __iter__(self):
         n = len(self.signals)
@@ -337,6 +340,13 @@ class ECGFlowerClient(fl.client.NumPyClient):
             self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
             self.eval_loader = FastTensorLoader(self.val_set, batch_size=max(self.batch_size, 128), shuffle=False)
             self.test_loader = FastTensorLoader(self.test_set, batch_size=max(self.batch_size, 128), shuffle=False)
+
+        # Smoke test: batasi jumlah batch per loader (0 = nonaktif, perilaku normal)
+        smoke = int(config.get("smoke_max_batches", 0) or 0)
+        for ld in (self.train_loader, self.eval_loader, self.test_loader):
+            ld.max_batches = smoke
+        if smoke:
+            print(f"🧪 SMOKE MODE: maksimum {smoke} batch per loader (hasil bukan untuk analisis)", flush=True)
 
         # Optimizer lokal dipilih dari konfigurasi server ("adam" atau "sgd" tanpa momentum)
         opt_name = str(config.get("optimizer", "adam")).lower()
