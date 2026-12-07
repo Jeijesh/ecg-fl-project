@@ -32,13 +32,31 @@ def load_parts(name, data_dir="data", split_seed=42):
     return {k: take(k) for k in ("train", "val", "test")}
 
 
-def predict(model, X, Y, bs=256):
+DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def predict(model, X, Y, bs=512):
     model.eval()
     P = []
     with torch.inference_mode():
         for i in range(0, len(X), bs):
-            P.append(torch.sigmoid(model(X[i:i + bs])))
+            P.append(torch.sigmoid(model(X[i:i + bs].to(DEV))).cpu())
     return Y.numpy(), torch.cat(P).numpy()
+
+
+def per_class(y, p, thr=0.5):
+    """Recall, F1, dan support per kelas pada threshold 0,5 (data uji gabungan)."""
+    pred = p >= thr
+    out = {}
+    for j, c in enumerate(C):
+        pos = int(y[:, j].sum())
+        tp = int((pred[:, j] & (y[:, j] == 1)).sum())
+        fp = int((pred[:, j] & (y[:, j] == 0)).sum())
+        rec = tp / pos if pos else None
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        f1 = (2 * prec * rec / (prec + rec) if (prec + rec) else 0.0) if pos else None
+        out[c] = {"support": pos, "recall": rec, "f1": f1}
+    return out
 
 
 def weighted(ms, ns, key):
@@ -69,7 +87,8 @@ def main():
     Ytr = torch.cat([parts[c]["train"][1] for c in train_on])
     evals = train_on  # central: ketiga client; local: client itu saja
 
-    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=a.base_filters)
+    print(f"Perangkat: {DEV} | lebar ResNet1D: {a.base_filters}", flush=True)
+    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=a.base_filters).to(DEV)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     crit = nn.BCEWithLogitsLoss()
     best, history = {"val_f1_macro": -1}, []
@@ -79,11 +98,12 @@ def main():
         for i in range(0, len(Xtr) - a.batch_size + 1, a.batch_size):
             b = perm[i:i + a.batch_size]
             opt.zero_grad()
-            loss = crit(model(Xtr[b]), Ytr[b])
+            loss = crit(model(Xtr[b].to(DEV)), Ytr[b].to(DEV))
             loss.backward()
             opt.step()
         mv = [multilabel_metrics(*predict(model, *parts[c]["val"]), C) for c in evals]
-        mt = [multilabel_metrics(*predict(model, *parts[c]["test"]), C) for c in evals]
+        tp = [predict(model, *parts[c]["test"]) for c in evals]
+        mt = [multilabel_metrics(y, p, C) for y, p in tp]
         nv = [len(parts[c]["val"][0]) for c in evals]
         nt = [len(parts[c]["test"][0]) for c in evals]
         row = {"epoch": ep,
@@ -91,11 +111,13 @@ def main():
                "test_f1_macro": weighted(mt, nt, "f1_macro"),
                "test_auroc": weighted(mt, nt, "auroc"),
                "per_client_test": {c: {"f1_macro": m["f1_macro"], "auroc": m["auroc"]}
-                                   for c, m in zip(evals, mt)}}
+                                   for c, m in zip(evals, mt)},
+               "per_class_test": per_class(np.concatenate([y for y, _ in tp]),
+                                           np.concatenate([p for _, p in tp]))}
         history.append(row)
         if row["val_f1_macro"] > best["val_f1_macro"]:   # epoch dipilih dari VALIDASI
             best = dict(row)
-        print(row, flush=True)
+        print({k: v for k, v in row.items() if k != "per_class_test"}, flush=True)
 
     os.makedirs("results/baselines", exist_ok=True)
     tag = a.mode if a.mode == "central" else f"local-{a.client}"

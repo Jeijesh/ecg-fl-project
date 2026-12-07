@@ -362,7 +362,7 @@
   function syncFields() { const s = $('#fStrategy').value; $$('[data-for]', sheet).forEach((f) => { f.hidden = !(s === f.dataset.for || s === 'all'); }); }
   async function startRun(e) {
     e.preventDefault(); const f = new FormData($('#runForm')); const num = (k) => Number(f.get(k));
-    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), seed: num('seed'), optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
     try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round`); poll(); }
     catch (err) { toast('Run gagal dimulai', String(err.message || err)); }
   }

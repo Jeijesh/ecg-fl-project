@@ -568,6 +568,7 @@ class ProcessManager:
         "num_rounds": 40,
         "local_epochs": 1,
         "learning_rate": 0.001,
+        "learning_rate_sgd": 0.03,
         "batch_size": 128,
         "model_arch": "resnet1d",
         "base_filters": 64,
@@ -679,6 +680,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             env["NUM_ROUNDS"] = str(pm.config["num_rounds"])
             env["LOCAL_EPOCHS"] = str(pm.config["local_epochs"])
             env["LEARNING_RATE"] = str(pm.config["learning_rate"])
+            env["LEARNING_RATE_SGD"] = str(pm.config.get("learning_rate_sgd", 0.03))   # dipakai bila optimizer SGD (selalu untuk SCAFFOLD)
             env["BATCH_SIZE"] = str(pm.config["batch_size"])
             env["PROXIMAL_MU"] = str(pm.config.get("proximal_mu", 0.01))
             env["FEDBB_ALPHA"] = str(pm.config.get("fedbb_alpha", 0.5))
@@ -811,6 +813,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "rounds": q_cfg.get("num_rounds", 40),
                 "epochs": q_cfg.get("local_epochs", 1),
                 "lr": q_cfg.get("learning_rate", 0.001),
+                "lr_sgd": q_cfg.get("learning_rate_sgd", 0.03),
                 "batch_size": q_cfg.get("batch_size", 128),
                 "mu": q_cfg.get("proximal_mu", 0.01),
                 "seed": q_cfg.get("seed", 42),
