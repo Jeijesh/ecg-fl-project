@@ -16,14 +16,6 @@
         force_kill: true
       ignore_errors: true
 
-    - name: 2. Hentikan sisa proses python jika ada di host
-      ansible.builtin.shell: |
-        pkill -9 -f "src.client" || true
-      args:
-        executable: /bin/bash
-      changed_when: false
-      ignore_errors: true
-
     - name: 3. Konfirmasi container Docker telah nonaktif
       ansible.builtin.command: "docker ps -a --filter name={{ container_name }} --format '{{ '{{' }}.Names{{ '}}' }}: {{ '{{' }}.Status{{ '}}' }}'"
       register: check_stopped

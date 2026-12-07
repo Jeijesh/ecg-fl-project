@@ -103,11 +103,9 @@
     # -------------------------------------------------------------
     # ACTION: CLEANUP_HOST (Hapus semua proses python lama di host di luar Docker & Bersihkan RAM)
     # -------------------------------------------------------------
-    - name: "[Cleanup Host] Bunuh sisa proses python native milik user di host (bukan Docker root)"
+    - name: "[Cleanup Host] Bersihkan cache RAM (tidak membunuh proses apa pun)"
       ansible.builtin.shell: |
-        pkill -9 -u {{ ansible_user }} -f python 2>/dev/null || true
-        pkill -9 -u {{ ansible_user }} -f python3 2>/dev/null || true
-        pkill -9 -f "src\." 2>/dev/null || true
+        # pkill python dihapus: VM dipakai bersama proyek lain, jangan membunuh proses yang bukan milik kita
         sync
         echo 3 > /proc/sys/vm/drop_caches
       args:
