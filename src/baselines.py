@@ -1,0 +1,108 @@
+"""Baseline terpusat (batas atas) dan lokal (batas bawah), di luar Flower.
+
+Memakai file .pt dan file split yang sama dengan run FL. Dua puluh round x 1 epoch lokal
+setara 20 epoch. Contoh:
+    python -m src.baselines --mode central --seed 42
+    python -m src.baselines --mode local --client g12ec --seed 42
+"""
+import argparse
+import json
+import os
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from src.metrics import multilabel_metrics
+from src.models.resnet1d import ResNet1D
+from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27 as C
+from src.splits import load_or_create_split
+
+CLIENTS = ["ptbxl", "chapman", "g12ec"]
+
+
+def load_parts(name, data_dir="data", split_seed=42):
+    d = torch.load(os.path.join(data_dir, f"{name}_preprocessed.pt"), weights_only=False)
+    idx = load_or_create_split(name, d["record_ids"], d["patient_ids"], seed=split_seed)
+
+    def take(k):
+        t = torch.as_tensor(idx[k], dtype=torch.long)
+        return d["signals"][t].float(), d["labels"][t].float()
+
+    return {k: take(k) for k in ("train", "val", "test")}
+
+
+def predict(model, X, Y, bs=256):
+    model.eval()
+    P = []
+    with torch.inference_mode():
+        for i in range(0, len(X), bs):
+            P.append(torch.sigmoid(model(X[i:i + bs])))
+    return Y.numpy(), torch.cat(P).numpy()
+
+
+def weighted(ms, ns, key):
+    vals = [(m[key], n) for m, n in zip(ms, ns) if not np.isnan(m[key])]
+    return float(np.average([v for v, _ in vals], weights=[n for _, n in vals])) if vals else float("nan")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["central", "local"], required=True)
+    ap.add_argument("--client", choices=CLIENTS)          # wajib untuk mode local
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--split_seed", type=int, default=42)
+    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--lr", type=float, default=0.001)
+    ap.add_argument("--batch_size", type=int, default=128)  # samakan dengan BATCH_SIZE run FL
+    ap.add_argument("--data_dir", default="data")
+    a = ap.parse_args()
+    if a.mode == "local" and not a.client:
+        ap.error("--client wajib untuk --mode local")
+    torch.manual_seed(a.seed)
+    np.random.seed(a.seed)
+
+    parts = {c: load_parts(c, a.data_dir, a.split_seed) for c in CLIENTS}
+    train_on = CLIENTS if a.mode == "central" else [a.client]
+    Xtr = torch.cat([parts[c]["train"][0] for c in train_on])
+    Ytr = torch.cat([parts[c]["train"][1] for c in train_on])
+    evals = train_on  # central: ketiga client; local: client itu saja
+
+    model = ResNet1D(in_channels=12, num_classes=27)
+    opt = torch.optim.Adam(model.parameters(), lr=a.lr)
+    crit = nn.BCEWithLogitsLoss()
+    best, history = {"val_f1_macro": -1}, []
+    for ep in range(1, a.epochs + 1):
+        model.train()
+        perm = torch.randperm(len(Xtr))
+        for i in range(0, len(Xtr) - a.batch_size + 1, a.batch_size):
+            b = perm[i:i + a.batch_size]
+            opt.zero_grad()
+            loss = crit(model(Xtr[b]), Ytr[b])
+            loss.backward()
+            opt.step()
+        mv = [multilabel_metrics(*predict(model, *parts[c]["val"]), C) for c in evals]
+        mt = [multilabel_metrics(*predict(model, *parts[c]["test"]), C) for c in evals]
+        nv = [len(parts[c]["val"][0]) for c in evals]
+        nt = [len(parts[c]["test"][0]) for c in evals]
+        row = {"epoch": ep,
+               "val_f1_macro": weighted(mv, nv, "f1_macro"),
+               "test_f1_macro": weighted(mt, nt, "f1_macro"),
+               "test_auroc": weighted(mt, nt, "auroc"),
+               "per_client_test": {c: {"f1_macro": m["f1_macro"], "auroc": m["auroc"]}
+                                   for c, m in zip(evals, mt)}}
+        history.append(row)
+        if row["val_f1_macro"] > best["val_f1_macro"]:   # epoch dipilih dari VALIDASI
+            best = dict(row)
+        print(row, flush=True)
+
+    os.makedirs("results/baselines", exist_ok=True)
+    tag = a.mode if a.mode == "central" else f"local-{a.client}"
+    out = f"results/baselines/{tag}-seed{a.seed}.json"
+    with open(out, "w") as f:
+        json.dump({"args": vars(a), "best": best, "history": history}, f, indent=2)
+    print("Tersimpan:", out)
+
+
+if __name__ == "__main__":
+    main()

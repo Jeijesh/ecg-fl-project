@@ -28,7 +28,8 @@ checkpoints/
 # Logs & Results
 logs/*
 !logs/.gitkeep
-results/
+results/*
+!results/summary/
 *.log
 
 # Environment & Credentials

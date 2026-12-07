@@ -27,7 +27,9 @@ import wfdb
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.preprocessing.filter import ECGPreprocessor
-from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27, parse_dx_labels, build_ptbxl_label_map
+from src.preprocessing.dataset import (
+    DIAGNOSTIC_CLASSES_27, parse_dx_labels, build_ptbxl_label_map, build_ptbxl_patient_map,
+)
 
 DATASETS = {
     "ptbxl": "data/ptbxl",
@@ -115,6 +117,15 @@ def discover_records(data_dir: str):
     return sorted(valid_records)
 
 
+def get_patient_id(dataset_name, record_path, patient_map):
+    """ID pasien untuk split per pasien.
+    PTB-XL: dari ptbxl_database.csv. Chapman-Shaoxing: satu rekaman per pasien.
+    G12EC: header tidak memuat ID pasien -> dibagi per rekaman (keterbatasan, catat di skripsi)."""
+    if dataset_name == "ptbxl":
+        return "ptbxl_" + patient_map[os.path.normpath(record_path)]
+    return f"{dataset_name}_{os.path.basename(record_path)}"
+
+
 def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_workers: int = None):
     print(f"\n==================================================================")
     print(f"🧹 Memulai Pra-pemrosesan Terpisah: {dataset_name.upper()}")
@@ -178,8 +189,8 @@ def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_w
     print(f"⚡ Menggunakan {num_workers} worker CPU paralel.")
 
     t_start = time.time()
-    clean_signals = []
-    clean_labels = []
+    patient_map = build_ptbxl_patient_map(actual_data_dir) if dataset_name == "ptbxl" else {}
+    rows = []  # (record_id, record_path, signal, label)
 
     # Eksekusi batch paralel menggunakan ProcessPoolExecutor
     processed_count = 0
@@ -190,10 +201,10 @@ def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_w
 
         for future in as_completed(futures):
             processed_count += 1
+            rec_path = futures[future]
             sig, lbl = future.result()
             if sig is not None and lbl is not None and lbl.sum() > 0:
-                clean_signals.append(sig)
-                clean_labels.append(lbl)
+                rows.append((os.path.basename(rec_path), rec_path, sig, lbl))
 
             if processed_count % 500 == 0 or processed_count == total_records:
                 pct = (processed_count / total_records) * 100
@@ -202,6 +213,15 @@ def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_w
                 eta = (total_records - processed_count) / max(1e-5, rate)
                 print(f"   [{dataset_name.upper()}] Progress: {processed_count}/{total_records} ({pct:.1f}%) | "
                       f"Kecepatan: {rate:.1f} rec/dtk | Sisa waktu: {eta:.0f}s", flush=True)
+
+    # Urutan deterministik, tidak bergantung urutan selesai proses (as_completed)
+    rows.sort(key=lambda r: (r[0], r[1]))
+    record_ids = [r[0] for r in rows]
+    patient_ids = [get_patient_id(dataset_name, r[1], patient_map) for r in rows]
+    clean_signals = [r[2] for r in rows]
+    clean_labels = [r[3] for r in rows]
+    if len(set(record_ids)) != len(record_ids):
+        print("⚠️ record_id tidak unik (nama file sama di folder berbeda); split berbasis record_id bisa ambigu.")
 
     elapsed_total = time.time() - t_start
     valid_count = len(clean_signals)
@@ -226,6 +246,8 @@ def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_w
         "signals": signals_tensor,
         "labels": labels_tensor,
         "classes": DIAGNOSTIC_CLASSES_27,
+        "record_ids": record_ids,
+        "patient_ids": patient_ids,
         "created_at": time.time(),
         "shape": list(signals_tensor.shape)
     }

@@ -101,10 +101,18 @@ class RunRecorder:
                 "num_train_examples": c.get("num_examples"),
                 "train_loss": clean(c.get("train_loss")),
                 "train_duration": clean(c.get("duration")),
+                "upload_mib": clean(c.get("upload_mib")),
             })
         rd["train_loss"] = _weighted_mean(
             [clean(c.get("train_loss")) for c in clients], [c.get("num_examples", 0) for c in clients])
+        rd["upload_mib_total"] = sum(c.get("upload_mib") or 0 for c in clients)
         rd["fit_end"] = time.time()
+        self._flush()
+
+    def record_download(self, r: int, per_client_mib: List[float]):
+        rd = self._round(r)
+        rd["download_mib_per_client"] = per_client_mib
+        rd["download_mib_total"] = sum(per_client_mib)
         self._flush()
 
     def record_eval(self, r: int, clients: List[Dict[str, Any]], num_failures: int = 0) -> Dict[str, Any]:
@@ -121,12 +129,24 @@ class RunRecorder:
                 "f1_micro": clean(c.get("f1_micro")),
                 "auroc": clean(c.get("auroc")),
                 "per_class_f1": {k: clean(v) for k, v in (c.get("per_class") or {}).items() if clean(v) is not None},
+                "num_test_examples": c.get("num_test"),
+                "test_loss": clean(c.get("test_loss")),
+                "test_f1_macro": clean(c.get("test_f1_macro")),
+                "test_f1_micro": clean(c.get("test_f1_micro")),
+                "test_auroc": clean(c.get("test_auroc")),
+                "test_f1_macro_tuned": clean(c.get("test_f1_macro_tuned")),
+                "test_per_class_f1": {k: clean(v) for k, v in (c.get("test_per_class") or {}).items() if clean(v) is not None},
             })
         g = {}
         for key in ("val_loss", "f1_macro", "f1_micro", "auroc"):
             vals = [clean(c.get(key)) for c in clients]
             g[key] = _weighted_mean(vals, weights)          # dibobot jumlah sampel validasi
             g[f"{key}_client_mean"] = _mean(vals)           # rata-rata sederhana antar klien
+        t_weights = [c.get("num_test") or 0 for c in clients]
+        for key in ("test_loss", "test_f1_macro", "test_f1_micro", "test_auroc", "test_f1_macro_tuned"):
+            vals = [clean(c.get(key)) for c in clients]
+            g[key] = _weighted_mean(vals, t_weights)        # dibobot jumlah sampel uji
+            g[f"{key}_client_mean"] = _mean(vals)
         rd["global"] = g
         now = time.time()
         rd["end"] = now

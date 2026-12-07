@@ -85,7 +85,7 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
                  min_available_clients: int, initial_params, state_keys):
     strategy_name = strategy_name.lower()
 
-    local_epochs = int(os.environ.get("LOCAL_EPOCHS", 3))
+    local_epochs = int(os.environ.get("LOCAL_EPOCHS", 1))
     batch_size = int(os.environ.get("BATCH_SIZE", 32))
     lr = float(os.environ.get("LEARNING_RATE", 0.001))
 
@@ -98,13 +98,19 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
             "local_epochs": local_epochs,
             "batch_size": batch_size,
             "lr": lr,
+            "seed": int(os.environ.get("SEED", 42)),
+            "optimizer": os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),   # "adam" atau "sgd"
         }
+        if strategy_name == "scaffold":
+            cfg["optimizer"] = "sgd"   # SCAFFOLD (Karimireddy dkk., 2020) memakai SGD tanpa momentum
         if strategy_name == "fedprox":
             cfg["proximal_mu"] = float(os.environ.get("PROXIMAL_MU", 0.01))
         elif strategy_name == "fedbb":
             cfg["alpha"] = float(os.environ.get("FEDBB_ALPHA", 0.5))
+            cfg["use_pnb"] = os.environ.get("FEDBB_USE_PNB", "1") == "1"
         elif strategy_name == "fedsol":
             cfg["fedsol_mu"] = float(os.environ.get("FEDSOL_MU", 0.01))
+            cfg["fedsol_rho"] = float(os.environ.get("FEDSOL_RHO", 0.05))
         return cfg
 
     common_args = {
@@ -128,11 +134,13 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
         clients = []
         for _, fit_res in results:
             m = fit_res.metrics or {}
+            up_bytes = sum(a.nbytes for a in parameters_to_ndarrays(fit_res.parameters))
             clients.append({
                 "dataset": str(m.get("dataset", "unknown")),
                 "num_examples": fit_res.num_examples,
                 "train_loss": m.get("loss"),
                 "duration": m.get("round_duration"),
+                "upload_mib": up_bytes / 2**20,   # client -> server (1 MiB = 1.048.576 byte)
             })
         recorder.record_fit(server_round, clients, num_failures=len(failures))
         if params is not None:
@@ -157,11 +165,19 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
                 "f1_micro": m.get("f1_micro"),
                 "auroc": m.get("auroc"),
                 "per_class": {k[len("f1_c_"):]: v for k, v in m.items() if k.startswith("f1_c_")},
+                "num_test": m.get("num_test"),
+                "test_loss": m.get("test_loss"),
+                "test_f1_macro": m.get("test_f1_macro"),
+                "test_f1_micro": m.get("test_f1_micro"),
+                "test_auroc": m.get("test_auroc"),
+                "test_f1_macro_tuned": m.get("test_f1_macro_tuned"),
+                "test_per_class": {k[len("test_f1_c_"):]: v for k, v in m.items() if k.startswith("test_f1_c_")},
             })
         g = recorder.record_eval(server_round, clients, num_failures=len(failures))
         f1 = g.get("f1_macro")
         print(f"📊 [SERVER] Ronde {server_round} | val_loss={g.get('val_loss')} | "
-              f"F1-macro={f1} | AUROC={g.get('auroc')}", flush=True)
+              f"val F1-macro={f1} | val AUROC={g.get('auroc')} | "
+              f"test F1-macro={g.get('test_f1_macro')} | test AUROC={g.get('test_auroc')}", flush=True)
 
         # Simpan model global (bobot hasil agregasi ronde ini)
         if latest["params"] is not None:
@@ -176,6 +192,16 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
                 print(f"⚠️ [SERVER] Gagal menyimpan model ronde {server_round}: {e}", flush=True)
         return loss, metrics
     strategy.aggregate_evaluate = recorded_aggregate_evaluate
+
+    # Volume komunikasi server -> client (unduh), dihitung dari nbytes parameter yang dikirim
+    orig_configure_fit = strategy.configure_fit
+    def recorded_configure_fit(server_round, parameters, client_manager):
+        pairs = orig_configure_fit(server_round, parameters, client_manager)
+        per_client = [sum(a.nbytes for a in parameters_to_ndarrays(ins.parameters)) / 2**20
+                      for _, ins in pairs]
+        recorder.record_download(server_round, per_client)
+        return pairs
+    strategy.configure_fit = recorded_configure_fit
 
     return strategy
 
@@ -194,7 +220,7 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
 
     reset_live_timing()
 
-    seed = int(os.environ.get("SPLIT_SEED", 42))
+    seed = int(os.environ.get("SEED", 42))
     torch.manual_seed(seed)
     np.random.seed(seed)
     if torch.cuda.is_available():
@@ -210,19 +236,23 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
     config = {
         "num_rounds": num_rounds,
         "min_clients": min_clients,
-        "local_epochs": int(os.environ.get("LOCAL_EPOCHS", 3)),
+        "local_epochs": int(os.environ.get("LOCAL_EPOCHS", 1)),
         "batch_size": int(os.environ.get("BATCH_SIZE", 32)),
         "learning_rate": float(os.environ.get("LEARNING_RATE", 0.001)),
-        "val_fraction": float(os.environ.get("VAL_FRACTION", 0.2)),
-        "split_seed": int(os.environ.get("SPLIT_SEED", 42)),
+        "split": "patient 70/15/15",
+        "seed": seed,
+        "data_split_seed": int(os.environ.get("DATA_SPLIT_SEED", 42)),
+        "optimizer": "sgd" if strategy_name.lower() == "scaffold" else os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),
         "model": "resnet1d",
     }
     if strategy_name.lower() == "fedprox":
         config["proximal_mu"] = float(os.environ.get("PROXIMAL_MU", 0.01))
     elif strategy_name.lower() == "fedbb":
         config["alpha"] = float(os.environ.get("FEDBB_ALPHA", 0.5))
+        config["use_pnb"] = os.environ.get("FEDBB_USE_PNB", "1") == "1"
     elif strategy_name.lower() == "fedsol":
         config["fedsol_mu"] = float(os.environ.get("FEDSOL_MU", 0.01))
+        config["fedsol_rho"] = float(os.environ.get("FEDSOL_RHO", 0.05))
     recorder = RunRecorder(strategy_name.lower(), config)
     print(f"💾 Hasil run disimpan permanen di: {recorder.dir}", flush=True)
 

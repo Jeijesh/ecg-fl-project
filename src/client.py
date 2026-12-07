@@ -127,7 +127,7 @@ class HeartbeatThread(threading.Thread):
                     "detail": getattr(self.client, "current_detail", "Online"),
                     "current_round": getattr(self.client, "current_round", 0),
                     "epoch": getattr(self.client, "current_epoch", 0),
-                    "total_epochs": getattr(self.client, "total_epochs", 3),
+                    "total_epochs": getattr(self.client, "total_epochs", 1),
                     "batch": getattr(self.client, "current_batch", 0),
                     "total_batches": getattr(self.client, "total_batches", 0),
                     "learning_rate": getattr(self.client, "current_lr", getattr(self.client, "lr", 0.001)),
@@ -155,7 +155,7 @@ class HeartbeatThread(threading.Thread):
 
 
 class ECGFlowerClient(fl.client.NumPyClient):
-    def __init__(self, client_id: str, dataset_name: str, strategy: str, batch_size: int = 32, epochs: int = 3, lr: float = 0.001):
+    def __init__(self, client_id: str, dataset_name: str, strategy: str, batch_size: int = 32, epochs: int = 1, lr: float = 0.001):
         self.client_id = client_id
         self.dataset_name = dataset_name
         self.strategy = strategy.lower()
@@ -194,8 +194,9 @@ class ECGFlowerClient(fl.client.NumPyClient):
 
     def reset_state(self):
         """Reset state internal klien (strategi, model lokal, optimizer) antar sesi strategi."""
-        set_seed(int(os.environ.get("SPLIT_SEED", 42)))
+        set_seed(int(os.environ.get("SEED", 42)))
         self.strategy = "auto"
+        self._opt_name = None
         self.current_round = 0
         self.current_epoch = 0
         self.current_batch = 0
@@ -240,18 +241,22 @@ class ECGFlowerClient(fl.client.NumPyClient):
         torch.set_num_threads(n_threads)
         print(f"🧵 PyTorch threads: {n_threads} (cpu_count host={os.cpu_count()})", flush=True)
 
-        # Split train/validasi deterministik (seed tetap -> identik antar strategi & antar run)
-        val_fraction = float(os.environ.get("VAL_FRACTION", 0.2))
-        split_seed = int(os.environ.get("SPLIT_SEED", 42))
-        n_total = len(real_dataset.signals)
-        perm = torch.randperm(n_total, generator=torch.Generator().manual_seed(split_seed))
-        n_val = max(1, int(round(n_total * val_fraction)))
-        val_idx, train_idx = perm[:n_val], perm[n_val:]
-        train_set = _TensorSplit(real_dataset.signals[train_idx].contiguous(), real_dataset.labels[train_idx].contiguous())
-        val_set = _TensorSplit(real_dataset.signals[val_idx].contiguous(), real_dataset.labels[val_idx].contiguous())
-        self.train_set = train_set
-        self.val_set = val_set
-        print(f"✂️ Split data: train={len(train_set)} | validasi={len(val_set)} (seed={split_seed})", flush=True)
+        # Split per pasien 70/15/15 (disimpan ke file; identik antar strategi & antar SEED model)
+        from src.splits import load_or_create_split
+        data_split_seed = int(os.environ.get("DATA_SPLIT_SEED", 42))
+        idx = load_or_create_split(self.dataset_name, real_dataset.record_ids,
+                                   real_dataset.patient_ids, seed=data_split_seed)
+        sig, lab = real_dataset.signals, real_dataset.labels
+
+        def _take(key):
+            t = torch.as_tensor(idx[key], dtype=torch.long)
+            return _TensorSplit(sig[t].contiguous(), lab[t].contiguous())
+
+        self.train_set, self.val_set, self.test_set = _take("train"), _take("val"), _take("test")
+        print(f"✂️ Split per pasien: train={len(self.train_set)} | val={len(self.val_set)} "
+              f"| test={len(self.test_set)} (data_split_seed={data_split_seed})", flush=True)
+        for name, part in (("train", self.train_set), ("val", self.val_set), ("test", self.test_set)):
+            print(f"   positif per kelas [{name}]: {part.labels.sum(dim=0).int().tolist()}", flush=True)
 
         # Hitung skor keseimbangan kelas lokal untuk CBR (FedBB Subbab 2.4.2)
         counts = self.train_set.labels.sum(dim=0)
@@ -260,6 +265,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
 
         self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
         self.eval_loader = FastTensorLoader(self.val_set, batch_size=max(self.batch_size, 128), shuffle=False)
+        self.test_loader = FastTensorLoader(self.test_set, batch_size=max(self.batch_size, 128), shuffle=False)
 
     def get_parameters(self, config):
         """Ambil parameter model untuk dikirim ke server"""
@@ -295,26 +301,6 @@ class ECGFlowerClient(fl.client.NumPyClient):
                 ]
         self.model.load_state_dict(state_dict)
 
-    def _grad_at_global(self):
-        """Menghitung gradien rata-rata pada model global sebelum pelatihan lokal (SCAFFOLD Option I).
-        Option I tidak bergantung pada jenis optimizer lokal (sepenuhnya kompatibel dengan Adam)."""
-        self.model.eval()  # Jangan ubah statistik running BatchNorm
-        g = {n: torch.zeros_like(p) for n, p in self.model.named_parameters()}
-        nb = 0
-        for x, y in self.train_loader:
-            self.model.zero_grad()
-            logits = self.model(x.to(self.device))
-            loss = self.criterion(logits, y.to(self.device))
-            loss.backward()
-            with torch.no_grad():
-                for n, p in self.model.named_parameters():
-                    if p.grad is not None:
-                        g[n] += p.grad
-            nb += 1
-        self.model.train()
-        nb = max(1, nb)
-        return {n: v / nb for n, v in g.items()}
-
     def fit(self, parameters, config):
         # Otomatis baca instruksi strategi dan hyperparameter dari Server Pusat
         server_strategy = config.get("strategy", self.strategy).lower()
@@ -323,6 +309,8 @@ class ECGFlowerClient(fl.client.NumPyClient):
 
         # Jika ronde 1, bersihkan riwayat log dan durasi dari eksperimen sebelumnya
         if server_round == 1:
+            # Seed run (init model & urutan batch); terpisah dari DATA_SPLIT_SEED yang mengatur split
+            set_seed(int(config.get("seed", 42)))
             self.log_history.clear()
             self.last_round_duration = 0.0
             self.log_history.append(f"=== [MEMULAI SESI BARU: RONDE 1] Strategi: {server_strategy.upper()} ===")
@@ -342,8 +330,18 @@ class ECGFlowerClient(fl.client.NumPyClient):
             self.batch_size = server_batch_size
             self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
             self.eval_loader = FastTensorLoader(self.val_set, batch_size=max(self.batch_size, 128), shuffle=False)
+            self.test_loader = FastTensorLoader(self.test_set, batch_size=max(self.batch_size, 128), shuffle=False)
 
-        # Sinkronkan lr ke Adam optimizer
+        # Optimizer lokal dipilih dari konfigurasi server ("adam" atau "sgd" tanpa momentum)
+        opt_name = str(config.get("optimizer", "adam")).lower()
+        if server_round == 1 or getattr(self, "_opt_name", None) != opt_name:
+            if opt_name == "sgd":
+                self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.current_lr, momentum=0.0)
+            else:
+                self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.current_lr)
+            self._opt_name = opt_name
+
+        # Sinkronkan lr ke optimizer
         for param_group in self.optimizer.param_groups:
             param_group["lr"] = self.current_lr
 
@@ -356,7 +354,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.log_history.append(f"📢 [ROUND {server_round}] Strategi '{self.strategy.upper()}' ({epochs} epoch, lr={self.current_lr})")
 
         # Sesuaikan Loss Function & Optimizer sesuai perintah Server
-        if self.strategy == "fedbb":
+        if self.strategy == "fedbb" and config.get("use_pnb", True):
             pos_counts = self.train_set.labels.sum(dim=0).to(self.device)
             total_train = len(self.train_set.labels)
             neg_counts = total_train - pos_counts
@@ -370,15 +368,16 @@ class ECGFlowerClient(fl.client.NumPyClient):
             self.global_model.load_state_dict(self.model.state_dict())
             if self.strategy == "fedsol":
                 mu = float(config.get("fedsol_mu", 0.01))
+                rho = float(config.get("fedsol_rho", 0.05))
                 if not hasattr(self, "fedsol_opt"):
-                    self.fedsol_opt = FedSOLOptimizer(self.model, self.global_model, lr=self.current_lr, mu=mu)
+                    self.fedsol_opt = FedSOLOptimizer(self.model, self.global_model, lr=self.current_lr, mu=mu, rho=rho)
                 else:
                     self.fedsol_opt.mu = mu
+                    self.fedsol_opt.rho = rho
                     for param_group in self.fedsol_opt.base_optimizer.param_groups:
                         param_group["lr"] = self.current_lr
 
-        # Setup SCAFFOLD control variates dictionary & hitung Option I c_plus
-        c_plus = None
+        # Setup SCAFFOLD control variates (update memakai Option II, tanpa lintasan tambahan)
         if self.strategy == "scaffold":
             all_keys = list(self.model.state_dict().keys())
             if not getattr(self, "client_c_dict", None):
@@ -387,10 +386,9 @@ class ECGFlowerClient(fl.client.NumPyClient):
                 self.server_c = [torch.zeros_like(v) for v in self.model.state_dict().values()]
             c_s_dict = {k: c for k, c in zip(all_keys, self.server_c)}
             c_i_dict = self.client_c_dict
-            # SCAFFOLD Option I: hitung gradien pada model global sebelum epoch loop
-            c_plus = self._grad_at_global()
 
         self.model.train()
+        n_steps = 0
         total_loss = 0.0
         total_batches = len(self.train_loader)
         loss_acc = torch.zeros((), device=self.device)
@@ -401,9 +399,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
                 x, y = x.to(self.device), y.to(self.device)
 
                 if self.strategy == "fedsol":
-                    logits = self.model(x)
-                    loss = self.criterion(logits, y)
-                    self.fedsol_opt.step(loss)
+                    loss = self.fedsol_opt.step(x, y, self.criterion)
                 else:
                     self.optimizer.zero_grad()
                     logits = self.model(x)
@@ -427,6 +423,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
                                     p.grad.add_(c_s_dict[name] - c_i_dict[name])
 
                     self.optimizer.step()
+                n_steps += 1
 
                 # Akumulasi di device (hindari sinkronisasi .item() tiap batch)
                 loss_acc += loss.detach()
@@ -444,16 +441,21 @@ class ECGFlowerClient(fl.client.NumPyClient):
                     self.log_history.append(msg)
                     print(msg, flush=True)
 
-        # Update control variates SCAFFOLD: Delta c_i = c_i^+ - c_i (Option I)
-        if self.strategy == "scaffold" and c_plus is not None:
+        # Update control variates SCAFFOLD Option II (Karimireddy dkk., 2020):
+        #   c_i^+ = c_i - c + (x - y_i) / (K * lr),  Delta c_i = c_i^+ - c_i
+        if self.strategy == "scaffold":
+            lr, K = self.current_lr, max(1, n_steps)
+            g_params = dict(self.global_model.named_parameters())   # x = bobot global awal round
+            l_params = dict(self.model.named_parameters())          # y_i = bobot lokal akhir
             new_c_dict = {}
             delta_c_list = []
             with torch.no_grad():
                 for name, v in self.model.state_dict().items():
                     c_i = c_i_dict[name]
-                    if name in c_plus:  # hanya parameter teroptimasi, bukan buffer BN
-                        new_c_dict[name] = c_plus[name]
-                        delta_c_list.append(c_plus[name] - c_i)
+                    if name in l_params:  # hanya parameter terlatih, buffer BN dilewati
+                        c_new = c_i - c_s_dict[name] + (g_params[name] - l_params[name]) / (K * lr)
+                        new_c_dict[name] = c_new
+                        delta_c_list.append(c_new - c_i)
                     else:
                         new_c_dict[name] = c_i
                         delta_c_list.append(torch.zeros_like(v))
@@ -479,42 +481,65 @@ class ECGFlowerClient(fl.client.NumPyClient):
         }
         return self.get_parameters(config={}), num_examples, metrics
 
+    def _predict(self, loader):
+        """Loss BCE standar (sebanding antar strategi) + label & probabilitas untuk satu loader."""
+        crit = nn.BCEWithLogitsLoss(reduction="sum")
+        loss_sum, n_elems, probs, trues = 0.0, 0, [], []
+        with torch.inference_mode():
+            for x, y in loader:
+                x, y = x.to(self.device), y.to(self.device)
+                logits = self.model(x)
+                loss_sum += crit(logits, y).item()
+                n_elems += y.numel()
+                probs.append(torch.sigmoid(logits).cpu())
+                trues.append(y.cpu())
+        return loss_sum / max(1, n_elems), torch.cat(trues).numpy(), torch.cat(probs).numpy()
+
     def evaluate(self, parameters, config):
-        """Evaluasi model global pada data VALIDASI lokal (tidak dipakai training).
-        Loss evaluasi selalu BCE standar agar sebanding antar strategi (FedBB melatih dengan PNB)."""
-        from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27
+        """Evaluasi model global pada data VALIDASI (memilih round) dan UJI (dilaporkan) lokal.
+        Data uji tidak dipakai untuk keputusan apa pun, jadi menghitungnya tiap round tidak bocor."""
+        from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27 as C
         from src.metrics import multilabel_metrics
 
         self.current_status = "online"
         self.current_detail = "Evaluasi Model Global"
         self.set_parameters(parameters)
         self.model.eval()
-        eval_criterion = nn.BCEWithLogitsLoss(reduction="sum")
-        total_loss, n_elems = 0.0, 0
-        all_prob, all_true = [], []
-        with torch.inference_mode():
-            for x, y in self.eval_loader:
-                x, y = x.to(self.device), y.to(self.device)
-                logits = self.model(x)
-                total_loss += eval_criterion(logits, y).item()
-                n_elems += y.numel()
-                all_prob.append(torch.sigmoid(logits).cpu())
-                all_true.append(y.cpu())
+        v_loss, v_true, v_prob = self._predict(self.eval_loader)
+        t_loss, t_true, t_prob = self._predict(self.test_loader)
+        m = multilabel_metrics(v_true, v_prob, C)    # validasi (memilih round)
+        mt = multilabel_metrics(t_true, t_prob, C)   # uji (dilaporkan), termasuk test_f1_c_<kelas>
+        m.update({f"test_{k}": v for k, v in mt.items()})
+        m.update({"val_loss": float(v_loss), "test_loss": float(t_loss),
+                  "num_test": int(len(self.test_set)),
+                  "dataset": self.dataset_name, "client_id": self.client_id})
 
-        avg_loss = total_loss / max(1, n_elems)
-        m = multilabel_metrics(torch.cat(all_true).numpy(), torch.cat(all_prob).numpy(), DIAGNOSTIC_CLASSES_27)
-        m.update({"val_loss": float(avg_loss), "dataset": self.dataset_name, "client_id": self.client_id})
+        # Threshold per kelas: dipilih dari VALIDASI, diterapkan ke UJI (tanpa run tambahan)
+        from sklearn.metrics import f1_score
+        grid = np.arange(0.05, 0.96, 0.05)
+        thr = np.full(v_prob.shape[1], 0.5)
+        for j in range(v_prob.shape[1]):
+            if v_true[:, j].sum() > 0:
+                scores = [f1_score(v_true[:, j], v_prob[:, j] >= t, zero_division=0) for t in grid]
+                thr[j] = grid[int(np.argmax(scores))]
+        t_pred = (t_prob >= thr).astype(np.int8)
+        sup = np.where(t_true.sum(axis=0) > 0)[0]
+        if len(sup):
+            m["test_f1_macro_tuned"] = float(np.mean(
+                [f1_score(t_true[:, j], t_pred[:, j], zero_division=0) for j in sup]))
 
-        msg = f"📊 [EVAL ronde {config.get('current_round', self.current_round)}] val_loss={avg_loss:.4f} | F1-macro={m['f1_macro']:.4f} | AUROC={m['auroc']:.4f}"
+        msg = (f"📊 [EVAL ronde {config.get('current_round', self.current_round)}] "
+               f"val_loss={v_loss:.4f} | val F1-macro={m['f1_macro']:.4f} | val AUROC={m['auroc']:.4f} || "
+               f"test F1-macro={m['test_f1_macro']:.4f} | test AUROC={m['test_auroc']:.4f}")
         self.log_history.append(msg)
         print(msg, flush=True)
         self.current_status = "online"
         self.current_detail = "Online (Standby)"
-        return float(avg_loss), len(self.eval_loader.dataset), m
+        return float(v_loss), len(self.val_set), m
 
 
 def main():
-    set_seed(int(os.environ.get("SPLIT_SEED", 42)))
+    set_seed(int(os.environ.get("SEED", 42)))
 
     parser = argparse.ArgumentParser(description="Flower ECG FL Client")
     parser.add_argument("--server", type=str, default=os.environ.get("SERVER_ADDRESS", "10.34.100.114:8080"))
@@ -522,7 +547,7 @@ def main():
     parser.add_argument("--dataset", type=str, default=os.environ.get("DATASET_NAME", "ptbxl"))
     parser.add_argument("--strategy", type=str, default=os.environ.get("STRATEGY", "auto"), help="Strategi FL (otomatis dikontrol oleh server jika 'auto')")
     parser.add_argument("--batch_size", type=int, default=int(os.environ.get("BATCH_SIZE", 32)))
-    parser.add_argument("--epochs", type=int, default=int(os.environ.get("LOCAL_EPOCHS", 3)))
+    parser.add_argument("--epochs", type=int, default=int(os.environ.get("LOCAL_EPOCHS", 1)))
     args = parser.parse_args()
 
     print(f"\n=======================================================", flush=True)

@@ -31,14 +31,16 @@ x-client: &client
     - ${DATA_DIR_HOST:-./data}:/app/data:ro
     - ./logs:/app/logs
     - ./src:/app/src
+    - ./splits:/app/splits   # file split per pasien (dibaca/ditulis)
   environment: &client-env
     SERVER_ADDRESS: ${SERVER_ADDRESS:-dashboard:8080}
     STRATEGY: auto
     BATCH_SIZE: ${BATCH_SIZE:-128}
-    LOCAL_EPOCHS: ${LOCAL_EPOCHS:-3}
+    LOCAL_EPOCHS: ${LOCAL_EPOCHS:-1}
     LEARNING_RATE: ${LEARNING_RATE:-0.001}
-    VAL_FRACTION: ${VAL_FRACTION:-0.2}
-    SPLIT_SEED: ${SPLIT_SEED:-42}
+    DATA_SPLIT_SEED: ${DATA_SPLIT_SEED:-42}
+    SEED: ${SEED:-42}
+    SPLIT_DIR: /app/splits
     TORCH_THREADS: ${TORCH_THREADS:-}
 
 services:

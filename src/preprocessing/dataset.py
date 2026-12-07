@@ -91,6 +91,26 @@ def build_ptbxl_label_map(ptbxl_dir):
     return mapping
 
 
+def build_ptbxl_patient_map(ptbxl_dir):
+    """ptbxl_database.csv -> {path rekaman tanpa ekstensi: patient_id}."""
+    csv_path = None
+    for root, _, files in os.walk(ptbxl_dir):
+        if "ptbxl_database.csv" in files:
+            csv_path = os.path.join(root, "ptbxl_database.csv")
+            break
+    if csv_path is None:
+        return {}
+    base = os.path.dirname(csv_path)
+    df = pd.read_csv(csv_path)
+    mapping = {}
+    for _, row in df.iterrows():
+        pid = str(int(row["patient_id"]))  # di CSV tersimpan sebagai float
+        for col in ("filename_hr", "filename_lr"):
+            if col in df.columns and isinstance(row[col], str):
+                mapping[os.path.normpath(os.path.join(base, row[col]))] = pid
+    return mapping
+
+
 class ECGDataset(Dataset):
     def __init__(self, data_dir: str, dataset_name: str, max_samples: int = None, cache_in_ram: bool = True):
         self.data_dir = data_dir
@@ -134,15 +154,26 @@ class ECGDataset(Dataset):
                     f"❌ Label di '{self.preprocessed_file}' SEMUA NOL (model tidak bisa belajar).\n"
                     f"   Hapus file tersebut lalu jalankan ulang: python3 preprocess_data.py --dataset {self.dataset_name}"
                 )
+            self.record_ids = data.get("record_ids")
+            self.patient_ids = data.get("patient_ids")
+            if self.patient_ids is None or self.record_ids is None:
+                raise ValueError(
+                    f"❌ File '{self.preprocessed_file}' lama (tanpa record_ids/patient_ids).\n"
+                    f"   Jalankan ulang: python3 preprocess_data.py --dataset {self.dataset_name}"
+                )
             if max_samples and max_samples < len(self.signals):
                 self.signals = self.signals[:max_samples]
                 self.labels = self.labels[:max_samples]
+                self.record_ids = self.record_ids[:max_samples]
+                self.patient_ids = self.patient_ids[:max_samples]
             self.use_preprocessed = True
             print(f"✅ Berhasil memuat {len(self.signals)} rekaman pra-proses (tanpa membaca .hea/.dat saat training).", flush=True)
         else:
             # Training TIDAK membaca file mentah .hea/.dat; wajib lewat preprocess_data.py
             self.use_preprocessed = False
             self.record_files = []
+            self.record_ids = None
+            self.patient_ids = None
 
     def _discover_records(self):
         """Mencari semua rekaman .hea di folder dataset (mengabaikan file macOS metadata ._*)"""
