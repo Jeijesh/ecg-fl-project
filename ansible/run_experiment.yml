@@ -5,10 +5,10 @@
 # Setiap eksperimen menghasilkan run baru di results/runs/<strategi>-<waktu>/ (append-only)
 #
 # Penggunaan:
-#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedavg rounds=50"
-#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedprox rounds=50 proximal_mu=0.01"
-#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=scaffold rounds=50"
-#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbb rounds=50 fedbb_alpha=0.5"
+#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedavg rounds=40"
+#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedprox rounds=40 proximal_mu=0.01"
+#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=scaffold rounds=40"
+#   ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbb rounds=40 fedbb_alpha=0.5"
 # ==============================================================================
 
 - name: "[1/3] Validasi Parameter & Konfigurasi Modular"

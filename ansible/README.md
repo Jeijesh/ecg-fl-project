@@ -68,22 +68,22 @@ Setiap eksperimen menghasilkan folder run baru di `results/runs/<metode>-<timest
 
 ```bash
 # 1. FedAvg (Baseline Standard)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedavg rounds=50"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedavg rounds=40"
 
 # 2. FedProx (dengan opsi modular proximal_mu)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedprox rounds=50 proximal_mu=0.01"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedprox rounds=40 proximal_mu=0.01"
 
 # 3. SCAFFOLD (Control Variates Option 2)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=scaffold rounds=50"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=scaffold rounds=40"
 
 # 4. FedBN (Local BatchNorm Isolation)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbn rounds=50"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbn rounds=40"
 
 # 5. FedBB (dengan opsi modular fedbb_alpha)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbb rounds=50 fedbb_alpha=0.5"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedbb rounds=40 fedbb_alpha=0.5"
 
 # 6. FedSOL (dengan opsi modular fedsol_mu)
-ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedsol rounds=50 fedsol_mu=0.01"
+ansible-playbook -i inventory.ini run_experiment.yml -e "strategy=fedsol rounds=40 fedsol_mu=0.01"
 ```
 
 ---

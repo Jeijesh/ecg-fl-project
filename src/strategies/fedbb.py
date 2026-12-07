@@ -25,8 +25,10 @@ from flwr.server.strategy import FedAvg
 
 class PNBLoss(nn.Module):
     """
-    Positive-Negative Balanced (PNB) Loss for Multi-Label ECG Classification.
-    Dynamically weights minority positive classes locally.
+    BCE berbobot sampel positif untuk klasifikasi EKG multi-label.
+    CATATAN: ini varian sederhana PNB, BUKAN Persamaan (2.8): hanya ada bobot positif per kelas
+    (rasio negatif/positif, dipotong 0,1-50) dan bobot negatif = 1; tidak ada beta_p/beta_n
+    berbasis jumlah efektif sampel. Sebut sebagai "BCE berbobot (varian sederhana PNB)" di skripsi.
     """
     def __init__(self, pos_weight: Optional[torch.Tensor] = None, eps: float = 1e-7):
         super().__init__()
@@ -69,15 +71,14 @@ class FedBBStrategy(FedAvg):
         client_ndarrays = []
 
         total_samples = sum(fit_res.num_examples for _, fit_res in results)
+        # Skor keseimbangan lokal dari metrics client; dinormalisasi agar jumlahnya 1
+        # (sama seperti k_b), sehingga alpha benar-benar menjadi porsi keseimbangan kelas.
+        scores = [float(fit_res.metrics.get("balance_score", 1.0)) for _, fit_res in results]
+        total_score = sum(scores) or 1.0
 
-        for _, fit_res in results:
-            num_examples = fit_res.num_examples
-            # Ambil skor keseimbangan lokal dari metrics jika dikirim oleh client
-            balance_score = fit_res.metrics.get("balance_score", 1.0)
-            
-            k_b = num_examples / total_samples
-            k_a = balance_score
-
+        for (_, fit_res), s in zip(results, scores):
+            k_b = fit_res.num_examples / total_samples   # proporsi data, jumlahnya 1
+            k_a = s / total_score                        # proporsi keseimbangan, jumlahnya 1
             combined_weight = (1 - self.alpha) * k_b + self.alpha * k_a
             client_weights.append(combined_weight)
             client_ndarrays.append(parameters_to_ndarrays(fit_res.parameters))
@@ -106,4 +107,6 @@ class FedBBStrategy(FedAvg):
         ]
 
         metrics = {"strategy": "fedbb", "aggregated_round": server_round}
+        for i, w in enumerate(norm_weights):   # bobot CBR tiap client, untuk dilaporkan di Bab 5
+            metrics[f"cbr_weight_{i}"] = float(w)
         return ndarrays_to_parameters(weighted_weights), metrics

@@ -86,7 +86,7 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
     strategy_name = strategy_name.lower()
 
     local_epochs = int(os.environ.get("LOCAL_EPOCHS", 1))
-    batch_size = int(os.environ.get("BATCH_SIZE", 32))
+    batch_size = int(os.environ.get("BATCH_SIZE", 128))
     lr = float(os.environ.get("LEARNING_RATE", 0.001))
 
     def fit_config(server_round: int):
@@ -103,6 +103,8 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
         }
         if strategy_name == "scaffold":
             cfg["optimizer"] = "sgd"   # SCAFFOLD (Karimireddy dkk., 2020) memakai SGD tanpa momentum
+        if cfg["optimizer"] == "sgd":
+            cfg["lr"] = float(os.environ.get("LEARNING_RATE_SGD", lr))   # lr Adam terlalu kecil untuk SGD
         if strategy_name == "fedprox":
             cfg["proximal_mu"] = float(os.environ.get("PROXIMAL_MU", 0.01))
         elif strategy_name == "fedbb":
@@ -233,16 +235,19 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
     initial_ndarrays = [val.cpu().numpy() for val in state_dict.values()]
     initial_params = ndarrays_to_parameters(initial_ndarrays)
 
+    optimizer_used = "sgd" if strategy_name.lower() == "scaffold" else os.environ.get("LOCAL_OPTIMIZER", "adam").lower()
+    lr_used = float(os.environ.get("LEARNING_RATE_SGD", os.environ.get("LEARNING_RATE", 0.001))) \
+        if optimizer_used == "sgd" else float(os.environ.get("LEARNING_RATE", 0.001))
     config = {
         "num_rounds": num_rounds,
         "min_clients": min_clients,
         "local_epochs": int(os.environ.get("LOCAL_EPOCHS", 1)),
-        "batch_size": int(os.environ.get("BATCH_SIZE", 32)),
-        "learning_rate": float(os.environ.get("LEARNING_RATE", 0.001)),
+        "batch_size": int(os.environ.get("BATCH_SIZE", 128)),
+        "learning_rate": lr_used,
         "split": "patient 70/15/15",
         "seed": seed,
         "data_split_seed": int(os.environ.get("DATA_SPLIT_SEED", 42)),
-        "optimizer": "sgd" if strategy_name.lower() == "scaffold" else os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),
+        "optimizer": optimizer_used,
         "model": "resnet1d",
     }
     if strategy_name.lower() == "fedprox":
@@ -289,7 +294,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Flower ECG FL Server")
     parser.add_argument("--strategy", type=str, default=os.environ.get("STRATEGY", "fedbn"))
-    parser.add_argument("--rounds", type=int, default=int(os.environ.get("NUM_ROUNDS", 50)))
+    parser.add_argument("--rounds", type=int, default=int(os.environ.get("NUM_ROUNDS", 40)))
     parser.add_argument("--host", type=str, default=os.environ.get("SERVER_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=str, default=os.environ.get("SERVER_PORT", "8080"))
     parser.add_argument("--min_clients", type=int, default=int(os.environ.get("MIN_FIT_CLIENTS", 3)))

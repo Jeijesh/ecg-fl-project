@@ -119,8 +119,14 @@ class HeartbeatThread(threading.Thread):
                 if hasattr(self.client, "log_history") and self.client.log_history:
                     recent_logs = [line if line.endswith("\n") else line + "\n" for line in list(self.client.log_history)[-30:]]
 
+                from src.telemetry import snapshot
+                tele = snapshot()
                 payload = {
                     "log_version": 2,
+                    "ram_percent": tele["ram_percent"],
+                    "ram_gb": tele["ram_gb"],
+                    "ram_total_gb": tele["ram_total_gb"],
+                    "cpu_percent": tele["cpu_percent"],
                     "client_id": self.client.client_id,
                     "dataset": self.client.dataset_name,
                     "status": getattr(self.client, "current_status", "online"),
@@ -155,7 +161,7 @@ class HeartbeatThread(threading.Thread):
 
 
 class ECGFlowerClient(fl.client.NumPyClient):
-    def __init__(self, client_id: str, dataset_name: str, strategy: str, batch_size: int = 32, epochs: int = 1, lr: float = 0.001):
+    def __init__(self, client_id: str, dataset_name: str, strategy: str, batch_size: int = 128, epochs: int = 1, lr: float = 0.001):
         self.client_id = client_id
         self.dataset_name = dataset_name
         self.strategy = strategy.lower()
@@ -546,7 +552,7 @@ def main():
     parser.add_argument("--client_id", type=str, default=os.environ.get("CLIENT_ID", "1"))
     parser.add_argument("--dataset", type=str, default=os.environ.get("DATASET_NAME", "ptbxl"))
     parser.add_argument("--strategy", type=str, default=os.environ.get("STRATEGY", "auto"), help="Strategi FL (otomatis dikontrol oleh server jika 'auto')")
-    parser.add_argument("--batch_size", type=int, default=int(os.environ.get("BATCH_SIZE", 32)))
+    parser.add_argument("--batch_size", type=int, default=int(os.environ.get("BATCH_SIZE", 128)))
     parser.add_argument("--epochs", type=int, default=int(os.environ.get("LOCAL_EPOCHS", 1)))
     args = parser.parse_args()
 

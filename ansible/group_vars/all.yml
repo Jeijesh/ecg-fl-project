@@ -19,7 +19,7 @@ server_address: "{{ fl_server_ip }}:{{ fl_server_port }}"
 
 # Experiment Hyperparameters Default
 fl_strategy: "fedbn" # Opsi: "fedavg", "fedprox", "scaffold", "fedbn", "fedbb", "fedsol", "all" atau urutan "fedavg,fedprox"
-fl_num_rounds: 50
+fl_num_rounds: 40
 fl_min_fit_clients: 3
 fl_min_available_clients: 3
 fl_batch_size: 128 # Dioptimalkan untuk VM RAM 8GB (mereduksi jumlah batch & mempercepat training)

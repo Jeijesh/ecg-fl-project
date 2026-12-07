@@ -37,7 +37,7 @@ docker compose up -d --build dashboard                       # server + dashboar
 SERVER_ADDRESS=<ip-server>:8081 docker compose --profile clients up -d
 ```
 
-Variabel lingkungan server (diteruskan dasbor): `SEED`, `LOCAL_EPOCHS=1`, `NUM_ROUNDS=20`,
+Variabel lingkungan server (diteruskan dasbor): `SEED`, `LOCAL_EPOCHS=1`, `NUM_ROUNDS=40`,
 `LEARNING_RATE`, `BATCH_SIZE`, `LOCAL_OPTIMIZER` (`adam`|`sgd`; SCAFFOLD selalu SGD),
 `PROXIMAL_MU`, `FEDBB_ALPHA`, `FEDBB_USE_PNB` (`1`|`0`), `FEDSOL_MU`, `FEDSOL_RHO`.
 Pasangan SCAFFOLD yang adil adalah FedAvg dengan `LOCAL_OPTIMIZER=sgd` dan lr yang sama.
