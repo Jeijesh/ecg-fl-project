@@ -236,6 +236,9 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.client_c_dict = None
         self.server_c = None
         self.delta_c = None
+        if getattr(self, "train_frac", 1.0) != 1.0 or getattr(self, "eval_frac", 1.0) != 1.0:
+            self.train_frac, self.eval_frac = 1.0, 1.0
+            self._make_loaders()
 
     def _build_model(self, width: int):
         """Bangun ulang model dengan lebar baru; semua state yang bergantung pada bentuk bobot ikut di-reset."""
@@ -250,6 +253,24 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.client_c_dict = None
         self.server_c = None
         self.delta_c = None
+
+    @staticmethod
+    def _subset(part, frac, min_n=1):
+        """Subset acak TETAP (seed 1234, tidak bergantung seed model) agar semua lebar/metode memakai sampel sama."""
+        n = len(part)
+        if frac >= 1.0 or n == 0:
+            return part
+        k = min(n, max(min_n, int(round(n * frac))))
+        idx = torch.randperm(n, generator=torch.Generator().manual_seed(1234))[:k].sort().values
+        return _TensorSplit(part.signals[idx].contiguous(), part.labels[idx].contiguous())
+
+    def _make_loaders(self):
+        tr = self._subset(self.train_set, self.train_frac, min_n=self.batch_size)   # minimal 1 batch penuh
+        va = self._subset(self.val_set, self.eval_frac)
+        te = self._subset(self.test_set, self.eval_frac)
+        self.train_loader = FastTensorLoader(tr, batch_size=self.batch_size, shuffle=True, drop_last=True)
+        self.eval_loader = FastTensorLoader(va, batch_size=max(self.batch_size, 128), shuffle=False)
+        self.test_loader = FastTensorLoader(te, batch_size=max(self.batch_size, 128), shuffle=False)
 
     def _init_dataloader(self):
         from src.preprocessing.dataset import ECGDataset
@@ -304,9 +325,8 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.n_records = int(len(real_dataset.labels))
         print(f"⚖️ Skor keseimbangan kelas ({self.dataset_name}): {self.balance_score:.4f}", flush=True)
 
-        self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
-        self.eval_loader = FastTensorLoader(self.val_set, batch_size=max(self.batch_size, 128), shuffle=False)
-        self.test_loader = FastTensorLoader(self.test_set, batch_size=max(self.batch_size, 128), shuffle=False)
+        self.train_frac, self.eval_frac = 1.0, 1.0
+        self._make_loaders()
 
     def get_parameters(self, config):
         """Ambil parameter model untuk dikirim ke server"""
@@ -373,9 +393,16 @@ class ECGFlowerClient(fl.client.NumPyClient):
         if server_batch_size != self.batch_size and hasattr(self, "train_set"):
             print(f"🔄 Menyesuaikan batch size klien: {self.batch_size} -> {server_batch_size}", flush=True)
             self.batch_size = server_batch_size
-            self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
-            self.eval_loader = FastTensorLoader(self.val_set, batch_size=max(self.batch_size, 128), shuffle=False)
-            self.test_loader = FastTensorLoader(self.test_set, batch_size=max(self.batch_size, 128), shuffle=False)
+            self._make_loaders()
+
+        # Fraksi data (uji cepat): subset tetap dari train / val+test. 1.0 = data penuh (run utama).
+        tf = float(config.get("train_fraction", 1.0) or 1.0)
+        ef = float(config.get("eval_fraction", 1.0) or 1.0)
+        if (tf, ef) != (self.train_frac, self.eval_frac):
+            self.train_frac, self.eval_frac = tf, ef
+            self._make_loaders()
+            print(f"✂️ Fraksi data: train {tf:g} -> {len(self.train_loader.dataset)} rekaman | "
+                  f"val/test {ef:g} -> {len(self.eval_loader.dataset)}/{len(self.test_loader.dataset)}", flush=True)
 
         # Smoke test: batasi jumlah batch per loader (0 = nonaktif, perilaku normal)
         smoke = int(config.get("smoke_max_batches", 0) or 0)
@@ -574,7 +601,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         mt = multilabel_metrics(t_true, t_prob, C)   # uji (dilaporkan), termasuk test_f1_c_<kelas>
         m.update({f"test_{k}": v for k, v in mt.items()})
         m.update({"val_loss": float(v_loss), "test_loss": float(t_loss),
-                  "num_test": int(len(self.test_set)),
+                  "num_test": int(len(self.test_loader.dataset)),
                   "dataset": self.dataset_name, "client_id": self.client_id})
 
         # Threshold per kelas: dipilih dari VALIDASI, diterapkan ke UJI (tanpa run tambahan)
@@ -598,7 +625,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         print(msg, flush=True)
         self.current_status = "online"
         self.current_detail = "Online (Standby)"
-        return float(v_loss), len(self.val_set), m
+        return float(v_loss), len(self.eval_loader.dataset), m
 
 
 def main():

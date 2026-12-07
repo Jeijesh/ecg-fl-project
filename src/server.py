@@ -104,6 +104,12 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
         }
         if os.environ.get("USE_BF16", "0") == "1":
             cfg["bf16"] = True
+        tf = float(os.environ.get("TRAIN_FRACTION", 1) or 1)
+        ef = float(os.environ.get("EVAL_FRACTION", 1) or 1)
+        if tf < 1:
+            cfg["train_fraction"] = tf
+        if ef < 1:
+            cfg["eval_fraction"] = ef
         smoke = int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0)
         if smoke > 0:
             cfg["smoke_max_batches"] = smoke   # hanya untuk uji alur; run ditandai smoke dan tidak dianalisis
@@ -261,6 +267,9 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "num_classes": NUM_CLASSES,
         "label_schema": __import__("src.preprocessing.dataset", fromlist=["LABEL_SCHEMA"]).LABEL_SCHEMA,
     }
+    for k, env in (("train_fraction", "TRAIN_FRACTION"), ("eval_fraction", "EVAL_FRACTION")):
+        if float(os.environ.get(env, 1) or 1) < 1:
+            config[k] = float(os.environ[env])   # run dengan sebagian data: dikecualikan dari analisis utama
     if os.environ.get("RUN_TAG"):
         config["tag"] = os.environ["RUN_TAG"]   # run uji (mis. width-test): tidak masuk analisis utama
     if os.environ.get("USE_BF16", "0") == "1":

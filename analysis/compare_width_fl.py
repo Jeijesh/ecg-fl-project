@@ -21,13 +21,19 @@ ap = argparse.ArgumentParser()
 ap.add_argument("runs_dir", nargs="?", default="results/runs")
 ap.add_argument("--delta", type=float, default=0.02)
 ap.add_argument("--tag", default="width-test")
+ap.add_argument("--train_fraction", type=float, default=None, help="hanya run dengan fraksi ini (default: fraksi terbaru)")
 a = ap.parse_args()
 
 res = defaultdict(dict)   # lebar -> seed -> dict
-for f in sorted(Path(a.runs_dir).glob("*/metrics.json")):
-    m = json.load(open(f))
+files = sorted(Path(a.runs_dir).glob("*/metrics.json"), key=lambda p: p.stat().st_mtime)
+cands = [(f, json.load(open(f))) for f in files]
+cands = [(f, m) for f, m in cands if m.get("config", {}).get("tag") == a.tag]
+frac = a.train_fraction if a.train_fraction is not None else (
+    cands[-1][1]["config"].get("train_fraction", 1.0) if cands else 1.0)
+print(f"Run width-test dengan train_fraction = {frac:g} (ganti dengan --train_fraction)\n")
+for f, m in cands:
     c = m.get("config", {})
-    if c.get("tag") != a.tag or m.get("status") != "completed" or c.get("smoke"):
+    if m.get("status") != "completed" or c.get("smoke") or c.get("train_fraction", 1.0) != frac:
         continue
     rounds = [r for r in m["rounds"] if (r.get("global") or {}).get("test_f1_macro") is not None]
     if not rounds:

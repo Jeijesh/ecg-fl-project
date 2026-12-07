@@ -6,6 +6,7 @@
 #   tmux new -s width
 #   cd /opt/ecg-fl-project && bash run_width_test.sh
 #   # opsi: SEEDS="42 43 44" WIDTHS="64 32" NUM_ROUNDS=5 bash run_width_test.sh
+#   # cepat (1/20 data latih, 1/4 val/test): TRAIN_FRACTION=0.05 EVAL_FRACTION=0.25 bash run_width_test.sh
 # Lalu:  docker exec fl-dashboard python3 analysis/compare_width_fl.py results/runs
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -13,6 +14,8 @@ CONTAINER=${CONTAINER:-fl-dashboard}
 NUM_ROUNDS=${NUM_ROUNDS:-5}
 SEEDS=${SEEDS:-"42 43 44 45 46"}
 WIDTHS=${WIDTHS:-"64 48 32 16"}
+TRAIN_FRACTION=${TRAIN_FRACTION:-1}   # mis. 0.05 = 1/20 data latih (subset tetap, sama untuk semua lebar)
+EVAL_FRACTION=${EVAL_FRACTION:-1}     # fraksi data val/test; terlalu kecil -> kelas langka hilang, hasil berisik
 mkdir -p logs
 
 # Urutan per seed (semua lebar untuk seed 42 dulu), agar hasil parsial sudah bisa dibandingkan berpasangan.
@@ -23,6 +26,7 @@ for SEED in $SEEDS; do
       -e NUM_ROUNDS="$NUM_ROUNDS" -e LOCAL_EPOCHS=1 -e BATCH_SIZE=128 -e LEARNING_RATE=0.001 \
       -e DATA_SPLIT_SEED=42 -e SEED="$SEED" -e LOCAL_OPTIMIZER=adam -e MODEL_WIDTH="$W" \
       -e RUN_TAG=width-test -e SMOKE_MAX_BATCHES=0 \
+      -e TRAIN_FRACTION="$TRAIN_FRACTION" -e EVAL_FRACTION="$EVAL_FRACTION" \
       "$CONTAINER" python3 -m src.server --strategy fedavg --rounds "$NUM_ROUNDS" --min_clients 3 \
       2>&1 | tee -a logs/width_test.log
     sleep 10
