@@ -14,8 +14,8 @@ import torch
 import torch.nn as nn
 
 from src.metrics import multilabel_metrics
-from src.models.resnet1d import ResNet1D
-from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27 as C
+from src.models.resnet1d import ResNet1D, NUM_CLASSES
+from src.preprocessing.dataset import DIAGNOSTIC_CLASSES as C
 from src.splits import load_or_create_split
 
 CLIENTS = ["ptbxl", "chapman", "g12ec"]
@@ -68,7 +68,7 @@ def main():
     Ytr = torch.cat([parts[c]["train"][1] for c in train_on])
     evals = train_on  # central: ketiga client; local: client itu saja
 
-    model = ResNet1D(in_channels=12, num_classes=27)
+    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     crit = nn.BCEWithLogitsLoss()
     best, history = {"val_f1_macro": -1}, []

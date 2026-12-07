@@ -31,7 +31,7 @@ signal_sampling_rate: 500
 signal_duration_sec: 10
 signal_samples: 5000
 num_leads: 12
-num_classes: 27 # Multilabel cardiology classes harmonized (misal SNOMED / SCP-ECG)
+num_classes: 24 # Multilabel cardiology classes harmonized (misal SNOMED / SCP-ECG)
 
 # Docker Settings
 docker_network_name: "fl-net"

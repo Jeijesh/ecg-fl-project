@@ -1,7 +1,7 @@
 """
 PyTorch Dataset Loader for 12-Lead ECG Datasets (PTB-XL, Chapman-Shaoxing, G12EC)
 Integrates WFDB record reading, ECGPreprocessor (Filtering & 5000 Samples Standardization),
-and 27-Class Multi-Label Harmonization.
+and 24-Class Multi-Label Harmonization.
 """
 
 import os
@@ -15,12 +15,14 @@ import wfdb
 
 from src.preprocessing.filter import ECGPreprocessor
 
-# 27 Target Multi-Label Arrhythmia Diagnostic Classes (PhysioNet/CinC 2020 Standard)
-DIAGNOSTIC_CLASSES_27 = [
+# 24 kelas diagnostik (PhysioNet/CinC 2020). Tiga pasang kode SNOMED yang ekuivalen pada skor resmi
+# challenge digabung menjadi satu kelas: CRBBB+RBBB -> CRBBB, PAC+SVPB -> PAC, PVC+VPB -> PVC.
+DIAGNOSTIC_CLASSES = [
     "IAVB", "AF", "AFL", "Brady", "CRBBB", "IRBBB", "LAnFB", "LAD", "LBBB",
     "LQRSV", "NSIVCB", "PR", "PAC", "PVC", "LPR", "LQT", "QAb", "RAD",
-    "RBBB", "SA", "SB", "NSR", "STach", "SVPB", "TAb", "TInv", "VPB"
+    "SA", "SB", "NSR", "STach", "TAb", "TInv"
 ]
+NUM_CLASSES = len(DIAGNOSTIC_CLASSES)
 
 # SNOMED-CT code -> kelas (standar PhysioNet/CinC 2020; dipakai Chapman & G12EC pada baris '#Dx:')
 SNOMED_TO_CLASS = {
@@ -28,12 +30,12 @@ SNOMED_TO_CLASS = {
     "713427006": "CRBBB", "713426002": "IRBBB", "445211001": "LAnFB", "39732003": "LAD",
     "164909002": "LBBB", "251146004": "LQRSV", "698252002": "NSIVCB", "10370003": "PR",
     "284470004": "PAC", "427172004": "PVC", "164947007": "LPR", "111975006": "LQT",
-    "164917005": "QAb", "47665007": "RAD", "59118001": "RBBB", "427393009": "SA",
-    "426177001": "SB", "426783006": "NSR", "427084000": "STach", "63593006": "SVPB",
-    "164934002": "TAb", "59931005": "TInv", "164884008": "VPB",
+    "164917005": "QAb", "47665007": "RAD", "59118001": "CRBBB", "427393009": "SA",
+    "426177001": "SB", "426783006": "NSR", "427084000": "STach", "63593006": "PAC",
+    "164934002": "TAb", "59931005": "TInv", "164884008": "PVC",
 }
 
-# PTB-XL SCP code -> kelas 27 (pemetaan aproksimasi untuk kode yang punya padanan)
+# PTB-XL SCP code -> kelas (pemetaan aproksimasi untuk kode yang punya padanan)
 SCP_TO_CLASS = {
     "NORM": "NSR", "AFIB": "AF", "AFLT": "AFL", "SBRAD": "SB", "STACH": "STach",
     "SARRH": "SA", "CRBBB": "CRBBB", "IRBBB": "IRBBB", "CLBBB": "LBBB", "ILBBB": "LBBB",
@@ -44,8 +46,8 @@ SCP_TO_CLASS = {
 
 
 def parse_dx_labels(comments, classes=None):
-    """Ekstrak vektor label 27-kelas dari komentar header WFDB (baris 'Dx: kode,kode')."""
-    classes = classes or DIAGNOSTIC_CLASSES_27
+    """Ekstrak vektor label 24-kelas dari komentar header WFDB (baris 'Dx: kode,kode')."""
+    classes = classes or DIAGNOSTIC_CLASSES
     idx = {c: i for i, c in enumerate(classes)}
     vec = np.zeros(len(classes), dtype=np.float32)
     for comment in comments or []:
@@ -62,7 +64,7 @@ def parse_dx_labels(comments, classes=None):
 
 
 def build_ptbxl_label_map(ptbxl_dir):
-    """Baca ptbxl_database.csv -> {path rekaman tanpa ekstensi: vektor label 27 kelas}."""
+    """Baca ptbxl_database.csv -> {path rekaman tanpa ekstensi: vektor label 24 kelas}."""
     import ast
     csv_path = None
     for root, _, files in os.walk(ptbxl_dir):
@@ -72,11 +74,11 @@ def build_ptbxl_label_map(ptbxl_dir):
     if csv_path is None:
         return {}
     base = os.path.dirname(csv_path)
-    idx = {c: i for i, c in enumerate(DIAGNOSTIC_CLASSES_27)}
+    idx = {c: i for i, c in enumerate(DIAGNOSTIC_CLASSES)}
     df = pd.read_csv(csv_path)
     mapping = {}
     for _, row in df.iterrows():
-        vec = np.zeros(len(DIAGNOSTIC_CLASSES_27), dtype=np.float32)
+        vec = np.zeros(len(DIAGNOSTIC_CLASSES), dtype=np.float32)
         try:
             codes = ast.literal_eval(row["scp_codes"])
         except Exception:
@@ -125,7 +127,7 @@ class ECGDataset(Dataset):
             highcut=45.0,
             norm_method="zscore"
         )
-        self.classes = DIAGNOSTIC_CLASSES_27
+        self.classes = DIAGNOSTIC_CLASSES
         self.class_to_idx = {cls: idx for idx, cls in enumerate(self.classes)}
 
         # Cek apakah ada file tensor bersih yang sudah dipra-proses offline
@@ -149,6 +151,10 @@ class ECGDataset(Dataset):
             data = torch.load(self.preprocessed_file, weights_only=False)
             self.signals = data["signals"]
             self.labels = data["labels"]
+            if self.labels.shape[1] != len(DIAGNOSTIC_CLASSES):
+                raise ValueError(
+                    f"File {self.dataset_name}_preprocessed.pt punya {self.labels.shape[1]} kelas, "
+                    f"kode ini memakai {len(DIAGNOSTIC_CLASSES)}. Jalankan ulang preprocess_data.py.")
             if float(self.labels.sum()) == 0.0:
                 raise ValueError(
                     f"❌ Label di '{self.preprocessed_file}' SEMUA NOL (model tidak bisa belajar).\n"

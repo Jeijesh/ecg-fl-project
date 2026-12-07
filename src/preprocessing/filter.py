@@ -98,6 +98,21 @@ class ECGPreprocessor:
         Output dimension: (12, 1000)
         """
         filtered = self.apply_filtering(raw_ecg)
-        resampled = self.apply_resampling(filtered, fs=fs)
-        normalized = self.apply_normalization(resampled)
-        return normalized
+        fs = fs or self.orig_rate
+        n_out = int(round(filtered.shape[-1] * (self.target_rate / fs)))
+        resampled = filtered
+        if n_out > 0 and n_out != filtered.shape[-1]:
+            try:
+                resampled = signal.resample(filtered, n_out, axis=-1).astype(np.float32)
+            except Exception:
+                resampled = filtered
+        T = self.target_samples
+        if resampled.shape[-1] > T:   # terlalu panjang: ambil bagian tengah
+            start = (resampled.shape[-1] - T) // 2
+            resampled = resampled[:, start:start + T]
+        normalized = self.apply_normalization(resampled)   # statistik hanya dari sinyal asli (tanpa nol padding)
+        if normalized.shape[-1] < T:   # terlalu pendek: zero-padding SETELAH normalisasi
+            out = np.zeros((normalized.shape[0], T), dtype=np.float32)
+            out[:, :normalized.shape[-1]] = normalized
+            normalized = out
+        return normalized.astype(np.float32)

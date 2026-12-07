@@ -1,5 +1,5 @@
 """
-ResNet1D Architecture for 12-Lead ECG Multi-Label Classification
+ResNet1D Architecture for 12-Lead ECG Multi-Label Classification (24 kelas)
 Tailored for Federated Learning with Local Batch Normalization (FedBN)
 Input dimension: (Batch_Size, 12, 1000) -> 12 leads, 10s @ 100 Hz
 """
@@ -7,6 +7,9 @@ Input dimension: (Batch_Size, 12, 1000) -> 12 leads, 10s @ 100 Hz
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+
+NUM_CLASSES = 24  # harus sama dengan len(DIAGNOSTIC_CLASSES) di src/preprocessing/dataset.py
 
 
 class ConvBlock1D(nn.Module):
@@ -52,7 +55,7 @@ class ResidualBlock1D(nn.Module):
 
 
 class ResNet1D(nn.Module):
-    def __init__(self, in_channels=12, num_classes=27, base_filters=64):
+    def __init__(self, in_channels=12, num_classes=NUM_CLASSES, base_filters=64):
         super().__init__()
         self.in_channels = in_channels
         self.num_classes = num_classes

@@ -1,7 +1,7 @@
 # ECG-FL: Perbandingan Metode Federated Learning pada EKG 12-Lead Multi-Dataset
 
 Kode skripsi yang membandingkan enam metode federated learning (FedAvg, FedProx, SCAFFOLD, FedBN,
-FedBB, FedSOL) pada klasifikasi aritmia EKG 12-lead multi-label (27 kelas) dengan tiga client
+FedBB, FedSOL) pada klasifikasi aritmia EKG 12-lead multi-label (24 kelas; pasangan ekuivalen CinC digabung) dengan tiga client
 (PTB-XL, Chapman-Shaoxing, G12EC) dan model ResNet1D, di atas Flower.
 
 ## Kebutuhan
@@ -71,7 +71,7 @@ mengizinkan folder itu).
 
 | File | Isi |
 | --- | --- |
-| `preprocess_data.py`, `src/preprocessing/` | Pra-pemrosesan, label 27 kelas, ID pasien |
+| `preprocess_data.py`, `src/preprocessing/` | Pra-pemrosesan, label 24 kelas, ID pasien |
 | `src/splits.py` | Split per pasien 70/15/15 |
 | `src/client.py`, `src/server.py` | Client/server Flower, evaluasi validasi + uji |
 | `src/strategies/fedbb.py` | FedBB (PNB loss + CBR) |

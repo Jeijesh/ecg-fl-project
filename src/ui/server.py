@@ -368,8 +368,7 @@ KNOWN_CLIENTS = {
                 {"code": "CRBBB", "name": "Complete RBBB", "count": 950, "pct": 4.9},
                 {"code": "PAC", "name": "Premature Atrial Contraction", "count": 782, "pct": 4.0}
             ],
-            "minority_classes": [
-                {"code": "SVPB", "name": "Supraventricular PB", "count": 42, "pct": 0.2},
+            "minority_classes": [ 
                 {"code": "PR", "name": "Paced Rhythm", "count": 65, "pct": 0.3},
                 {"code": "LQRSV", "name": "Low QRS Voltage", "count": 88, "pct": 0.5},
                 {"code": "LPR", "name": "Prolonged PR", "count": 105, "pct": 0.5},

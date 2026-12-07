@@ -22,7 +22,7 @@ import numpy as np
 import torch
 from flwr.common import ndarrays_to_parameters, parameters_to_ndarrays
 
-from src.models.resnet1d import ResNet1D, get_model_parameters
+from src.models.resnet1d import ResNet1D, NUM_CLASSES, get_model_parameters
 from src.strategies.registry import build_strategy, strategy_names, is_registered
 from src.results_store import RunRecorder
 
@@ -231,7 +231,7 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    model = ResNet1D(in_channels=12, num_classes=27)
+    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES)
     exclude_bn = (strategy_name.lower() == "fedbn")
     state_dict = get_model_parameters(model, exclude_bn=exclude_bn)
     state_keys = list(state_dict.keys())

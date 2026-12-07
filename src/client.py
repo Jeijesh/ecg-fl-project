@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from src.models.resnet1d import ResNet1D, is_batchnorm_param
+from src.models.resnet1d import ResNet1D, NUM_CLASSES, is_batchnorm_param
 from src.strategies.fedbb import PNBLoss
 from src.strategies.fedsol import FedSOLOptimizer
 
@@ -184,7 +184,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.log_history.append(f"🏥 Klien {self.dataset_name.upper()} (ID: {self.client_id}) aktif & siap.")
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = ResNet1D(in_channels=12, num_classes=27).to(self.device)
+        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES).to(self.device)
         self.global_model = copy.deepcopy(self.model)
 
         # Setup Loss function
@@ -214,7 +214,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.current_status = "online"
         self.current_detail = "Online (Standby)"
         # Reset model lokal ke bobot awal yang baru dan bersih
-        self.model = ResNet1D(in_channels=12, num_classes=27).to(self.device)
+        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES).to(self.device)
         self.global_model = copy.deepcopy(self.model)
         self.criterion = nn.BCEWithLogitsLoss()
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)
@@ -514,7 +514,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
     def evaluate(self, parameters, config):
         """Evaluasi model global pada data VALIDASI (memilih round) dan UJI (dilaporkan) lokal.
         Data uji tidak dipakai untuk keputusan apa pun, jadi menghitungnya tiap round tidak bocor."""
-        from src.preprocessing.dataset import DIAGNOSTIC_CLASSES_27 as C
+        from src.preprocessing.dataset import DIAGNOSTIC_CLASSES as C
         from src.metrics import multilabel_metrics
 
         self.current_status = "online"

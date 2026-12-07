@@ -19,7 +19,7 @@
   const fillColor = (m) => css(base(m) === 'fedavg' ? '--method-fedavg' : `--method-${base(m)}-fill`);
   const nameOf = (m) => NAMES[m] || m;
   const CLIENTS = { vm2: { name: 'PTB-XL', ds: 'ptbxl', token: '--client-ptbxl', pt: 'circle' }, vm3: { name: 'Chapman-Shaoxing', ds: 'chapman', token: '--client-chapman', pt: 'rect' }, vm4: { name: 'G12EC', ds: 'g12ec', token: '--client-g12ec', pt: 'triangle' } };
-  const CLASSES = ['IAVB', 'AF', 'AFL', 'Brady', 'CRBBB', 'IRBBB', 'LAnFB', 'LAD', 'LBBB', 'LQRSV', 'NSIVCB', 'PR', 'PAC', 'PVC', 'LPR', 'LQT', 'QAb', 'RAD', 'RBBB', 'SA', 'SB', 'NSR', 'STach', 'SVPB', 'TAb', 'TInv', 'VPB'];
+  const CLASSES = ['IAVB', 'AF', 'AFL', 'Brady', 'CRBBB', 'IRBBB', 'LAnFB', 'LAD', 'LBBB', 'LQRSV', 'NSIVCB', 'PR', 'PAC', 'PVC', 'LPR', 'LQT', 'QAb', 'RAD', 'SA', 'SB', 'NSR', 'STach', 'TAb', 'TInv'];
 
   const S = { status: null, analysis: null, metric: 'f1', hidden: new Set(), dim: null, prev: null, charts: {}, hist: { vm1: { cpu: [], ram: [] }, vm2: { cpu: [], ram: [] }, vm3: { cpu: [], ram: [] }, vm4: { cpu: [], ram: [] } }, cmpView: 'acc', logSrc: 'server', histOpen: false, runs: [] };
 
