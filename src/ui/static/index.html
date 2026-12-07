@@ -3,1357 +3,231 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="ECG-FL Orchestrator - Cross-Silo Federated Learning Benchmark & Node Telemetry Dashboard">
-  <title>ECG-FL Orchestrator — Cross-Silo Federated Learning Benchmark</title>
-  
-  <!-- Modern Clean Typography -->
+  <meta name="description" content="ECG-FL Orchestrator: pemantauan eksperimen federated learning EKG 12-lead">
+  <title>ECG-FL Orchestrator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
-  <!-- Chart.js -->
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  
-  <!-- Master Stylesheet (Supports Dark & Light Theme) -->
-  <link rel="stylesheet" href="/static/css/style.css?v=3.0">
-  <link rel="stylesheet" href="/static/css/enhance.css?v=1.0">
-  <link rel="stylesheet" href="/static/css/brutal.css?v=1.0">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=1">
+  <link rel="stylesheet" href="/static/css/ds.css?v=1">
 </head>
-<body class="theme-light">
+<body>
 
-  <!-- ==============================================================================
-       1. HEADER (TOP NAVIGATION BAR)
-       ============================================================================== -->
-  <header class="app-header" id="appHeader">
-    <!-- Branding & Project Info -->
-    <div class="header-branding">
-      <div class="brand-icon pulse-glow">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-        </svg>
-      </div>
-      <div class="brand-info">
-        <h1>ECG-FL Orchestrator <span class="version-badge">v3.0 • Multi-Silo EKG</span></h1>
-        <p>Cross-Silo Federated Learning Benchmark • 12-Lead ECG</p>
-      </div>
-    </div>
+<!-- Ikon: satu sprite garis (Lucide, stroke 2,25) -->
+<svg class="sr-only" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+</svg>
 
-    <!-- Status Global (Koneksi Backend/gRPC, Waktu Server, Storage) -->
-    <div class="header-status-center">
-      <div class="status-pill status-grpc" id="globalConnBadge" title="Status konektivitas Flower Server gRPC (Port 8081)">
-        <span class="status-dot dot-online" id="grpcStatusDot"></span>
-        <span id="grpcStatusText">gRPC: Online (Standby)</span>
-      </div>
-
-      <div class="status-pill status-clock" title="Waktu server terpusat">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span id="serverClockDisplay" class="mono">--:--:-- WIB</span>
-      </div>
-
-      <div class="status-pill status-storage" title="Penyimpanan append-only: semua run tersimpan permanen">
-        <span class="status-dot dot-storage"></span>
-        <span id="storageSummaryText">Storage: Append-Only</span>
-      </div>
-    </div>
-
-    <!-- Global Actions (Emergency Stop, Export Artifacts, Theme Toggle) -->
-    <div class="header-actions">
-      <button type="button" class="btn btn-danger btn-sm btn-emergency" id="btnEmergencyStop" title="Hentikan paksa seluruh proses pelatihan Flower Server dan Klien">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-        Emergency Stop
-      </button>
-
-      <button type="button" class="btn btn-secondary btn-sm" id="btnExportArtifacts" title="Unduh arsip lengkap metrik, konfigurasi, dan ringkasan run (JSON)">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Export Artifacts
-      </button>
-
-      <button type="button" class="btn-theme-toggle" id="btnThemeToggle" title="Ganti Mode Gelap / Terang" aria-label="Toggle Dark/Light Mode">
-        <span class="theme-icon-sun">☀️</span>
-        <span class="theme-icon-moon">🌙</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- ==============================================================================
-       MAIN LAYOUT CONTAINER
-       ============================================================================== -->
-  <main class="main-layout" id="mainContainer">
-
-    <!-- 0. NAVIGASI SEKSI + PANEL LIVE (RINGKASAN UTAMA) -->
-    <nav class="section-nav" id="sectionNav" aria-label="Navigasi seksi">
-      <a href="#heroLive" data-target="heroLive">Ringkasan</a>
-      <a href="#row1ControlOverview" data-target="row1ControlOverview">Kontrol</a>
-      <a href="#row2NodeExporter" data-target="row2NodeExporter">Node</a>
-      <a href="#row3MetricsLeaderboard" data-target="row3MetricsLeaderboard">Grafik</a>
-      <a href="#cardAnalysis" data-target="cardAnalysis">Analisis</a>
-      <a href="#cardHistoricalRunsMain" data-target="cardHistoricalRunsMain">Riwayat</a>
+<header class="header">
+  <div class="header__in">
+    <h1>ECG-FL Orchestrator</h1>
+    <nav class="nav" aria-label="Halaman">
+      <a href="#pantau" data-page="pantau">Pantau</a>
+      <a href="#bandingkan" data-page="bandingkan">Bandingkan</a>
+      <a href="#tentang" data-page="tentang">Tentang</a>
     </nav>
+    <div class="header__right">
+      <span class="badge badge--idle" id="connBadge"><span class="dot"></span><span id="connText">Standby</span></span>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnTheme" aria-label="Ganti tema terang atau gelap"><svg class="icon"><use href="#i-sun"/></svg></button>
+      <button type="button" class="btn btn--danger" id="btnStop" hidden><svg class="icon"><use href="#i-stop"/></svg>Hentikan</button>
+      <button type="button" class="btn btn--primary" id="btnOpenSheet"><svg class="icon"><use href="#i-play"/></svg>Mulai run</button>
+    </div>
+  </div>
+</header>
 
-    <section class="hero" id="heroLive" aria-live="polite">
-      <div class="hero-top">
-        <div class="hero-ring" id="heroRing">
-          <svg viewBox="0 0 140 140" aria-hidden="true">
-            <circle class="ring-bg" cx="70" cy="70" r="58"/>
-            <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="58" stroke-dasharray="364.4" stroke-dashoffset="364.4" transform="rotate(-90 70 70)"/>
-          </svg>
-          <div class="ring-center">
-            <div class="ring-big mono" id="ringBig">0<span>/40</span></div>
-            <div class="ring-small" id="ringSmall">ronde</div>
+<main class="app">
+
+  <!-- ============ PANTAU ============ -->
+  <section class="page" id="page-pantau" aria-label="Pantau">
+    <div class="panel hero" id="hero">
+      <div class="panel__body hero__body">
+        <div class="hero__top">
+          <div class="display" id="heroRound">Round 0 / 40</div>
+          <div class="hero__status">
+            <span class="badge badge--idle" id="heroBadge"><span class="dot"></span><span id="heroBadgeText">Standby</span></span>
+            <span class="label" id="heroMethod">—</span>
+            <span class="muted" id="heroPhase"></span>
           </div>
         </div>
-
-        <div class="hero-main">
-          <div class="hero-title-row">
-            <span class="live-dot" id="heroDot"></span>
-            <h2 id="heroTitle">Standby</h2>
-            <span class="hero-chip" id="heroStrat">—</span>
-          </div>
-          <div class="hero-sub" id="heroSub">Menunggu eksperimen dimulai. Atur parameter di bagian Kontrol lalu tekan Mulai.</div>
-          <ol class="hero-stepper" id="heroStepper">
-            <li data-step="1"><span class="st-dot"></span><span class="st-txt">Broadcast</span></li>
-            <li data-step="2"><span class="st-dot"></span><span class="st-txt">Latih lokal</span></li>
-            <li data-step="3"><span class="st-dot"></span><span class="st-txt">Agregasi</span></li>
-            <li data-step="4"><span class="st-dot"></span><span class="st-txt">Evaluasi</span></li>
-          </ol>
-        </div>
-
-        <div class="hero-clients" id="heroClients">
-          <div class="hc" data-k="vm2"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">PTB-XL <em>VM 2</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
-          <div class="hc" data-k="vm3"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">Chapman <em>VM 3</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
-          <div class="hc" data-k="vm4"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">G12EC <em>VM 4</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
+        <div class="rounds" id="rounds" role="img" aria-label="Kemajuan round"></div>
+        <div class="hero__kpis">
+          <div class="kpi kpi--hero" id="kpiF1"><span class="label muted">Macro-F1 validasi terbaik</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
+          <div class="kpi" id="kpiEta"><span class="label muted">ETA selesai</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
+          <div class="kpi" id="kpiSpeed"><span class="label muted">Waktu per round</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
         </div>
       </div>
-
-      <div class="hero-kpis">
-        <div class="kpi" id="kpiVal"><div class="kpi-label">Macro-F1 validasi <small>terbaik</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
-        <div class="kpi" id="kpiTest"><div class="kpi-label">Macro-F1 uji <small>pada round terpilih</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
-        <div class="kpi" id="kpiLoss"><div class="kpi-label">Loss validasi <small>terakhir</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
-        <div class="kpi" id="kpiTime"><div class="kpi-label">Waktu <small>berjalan · ETA</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
-      </div>
-    </section>
-
-    <!-- ==============================================================================
-         1. PANDUAN KONSEPTUAL & INFORMASI EKSPERIMEN (EDUKASI FEDERATED LEARNING)
-         ============================================================================== -->
-    <section class="card full-width panel-explainer-top" id="sectionExplainerGuide">
-      <div class="card-header" style="padding-bottom: 0.6rem;">
-        <div>
-          <div class="card-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Panduan Konsep & Alur Eksperimen (Edukasi Federated Learning)
-          </div>
-          <div class="card-subtitle">Pengenalan sistem desentralisasi privasi medis, perbandingan model, dan siklus pembelajaran FL untuk publik & penguji</div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <span class="badge-status online" style="font-size: 0.68rem; font-weight: 700;">Modul Informasi Publik</span>
-        </div>
-      </div>
-
-      <div class="card-body" style="padding-top: 0.25rem;">
-        <!-- Ilustrasi: satu ronde FL (animasi mengalir; dimatikan jika prefers-reduced-motion) -->
-        <figure class="fl-illustration" aria-label="Ilustrasi alur satu ronde federated learning">
-          <svg viewBox="0 0 900 270" role="img" aria-labelledby="flIlluTitle">
-            <title id="flIlluTitle">Server mengirim model global ke tiga rumah sakit, setiap rumah sakit melatih dengan data lokal, lalu mengirim update bobot kembali untuk diagregasi.</title>
-            <!-- jalur -->
-            <path id="dn1" class="fl-link" d="M 420 104 L 150 170"/>
-            <path id="dn2" class="fl-link" d="M 440 104 L 440 170"/>
-            <path id="dn3" class="fl-link" d="M 480 104 L 750 170"/>
-            <path id="up1" class="fl-link" d="M 180 170 L 400 104"/>
-            <path id="up2" class="fl-link" d="M 460 170 L 460 104"/>
-            <path id="up3" class="fl-link" d="M 720 170 L 500 104"/>
-            <!-- server -->
-            <rect class="fl-server" x="350" y="14" width="200" height="90" rx="12"/>
-            <g transform="translate(372 30)" stroke="var(--color-primary)" stroke-width="1.8" fill="none" stroke-linecap="round">
-              <rect x="0" y="0" width="30" height="12" rx="3"/><rect x="0" y="16" width="30" height="12" rx="3"/>
-              <circle cx="6" cy="6" r="1" fill="var(--color-primary)"/><circle cx="6" cy="22" r="1" fill="var(--color-primary)"/>
-            </g>
-            <text class="t-strong" x="414" y="45" font-size="14">Server Flower</text>
-            <text class="t-muted" x="414" y="62">Agregasi bobot global</text>
-            <text class="t-muted" x="372" y="90">hanya bobot &amp; metrik</text>
-            <!-- klien -->
-            <g>
-              <rect class="fl-node" x="40" y="170" width="220" height="88" rx="12"/>
-              <polyline class="fl-ecg" points="56,214 74,214 80,200 87,230 94,206 100,214 128,214"/>
-              <text class="t-strong" x="140" y="200" font-size="13">PTB-XL</text>
-              <text class="t-muted" x="140" y="217">VM 2 · RS A</text>
-              <text class="t-muted" x="56" y="246">🔒 data tetap di lokal</text>
-            </g>
-            <g>
-              <rect class="fl-node" x="340" y="170" width="220" height="88" rx="12"/>
-              <polyline class="fl-ecg" points="356,214 374,214 380,200 387,230 394,206 400,214 428,214"/>
-              <text class="t-strong" x="440" y="200" font-size="13">Chapman</text>
-              <text class="t-muted" x="440" y="217">VM 3 · RS B</text>
-              <text class="t-muted" x="356" y="246">🔒 data tetap di lokal</text>
-            </g>
-            <g>
-              <rect class="fl-node" x="640" y="170" width="220" height="88" rx="12"/>
-              <polyline class="fl-ecg" points="656,214 674,214 680,200 687,230 694,206 700,214 728,214"/>
-              <text class="t-strong" x="740" y="200" font-size="13">G12EC</text>
-              <text class="t-muted" x="740" y="217">VM 4 · RS C</text>
-              <text class="t-muted" x="656" y="246">🔒 data tetap di lokal</text>
-            </g>
-            <!-- paket yang mengalir -->
-            <g>
-              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn1"/></animateMotion></circle>
-              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn2"/></animateMotion></circle>
-              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn3"/></animateMotion></circle>
-              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up1"/></animateMotion></circle>
-              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up2"/></animateMotion></circle>
-              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up3"/></animateMotion></circle>
-            </g>
-            <!-- nomor langkah -->
-            <g><circle class="fl-step" cx="540" cy="190" r="11"/><text class="fl-step-n" x="540" y="194">2</text></g>
-            <g><circle class="fl-step" cx="840" cy="190" r="11"/><text class="fl-step-n" x="840" y="194">2</text></g>
-            <g><circle class="fl-step" cx="300" cy="140" r="11"/><text class="fl-step-n" x="300" y="144">1</text></g>
-            <g><circle class="fl-step" cx="240" cy="190" r="11"/><text class="fl-step-n" x="240" y="194">2</text></g>
-            <g><circle class="fl-step" cx="600" cy="140" r="11"/><text class="fl-step-n" x="600" y="144">3</text></g>
-            <g><circle class="fl-step" cx="526" cy="38" r="11"/><text class="fl-step-n" x="526" y="42">4</text></g>
-          </svg>
-          <div class="fl-legend">
-            <span><i style="background: var(--s1)"></i>1 · Broadcast model global (unduh)</span>
-            <span><i style="background: var(--s3)"></i>2 · Latih lokal dengan data privat</span>
-            <span><i style="background: var(--s2)"></i>3 · Kirim update bobot (unggah)</span>
-            <span><i style="background: var(--color-primary)"></i>4 · Server mengagregasi jadi model baru</span>
-          </div>
-        </figure>
-
-        <div class="explainer-grid">
-          <!-- Kartu 1: Apa itu FL -->
-          <div class="explainer-card">
-            <div class="explainer-card-title">
-              <span class="explainer-badge-num">1</span>
-              <span>Apa itu Federated Learning?</span>
-            </div>
-            <div class="explainer-card-body">
-              Metode kecerdasan buatan (AI) kolaboratif di mana <strong>beberapa rumah sakit melatih model secara bersama tanpa pernah bertukar rekam medis pasien</strong>. Yang dikirim bolak-balik hanyalah formula matematika (bobot model AI), sehingga privasi pasien terlindungi 100%.
-              <div class="explainer-analogy-box">
-                💡 <strong>Analogi:</strong> 3 dokter menulis buku panduan diagnosis bersama hanya dengan berbagi ringkasan ilmu, tanpa membawa berkas rekam medis pasien keluar dari rumah sakit masing-masing.
-              </div>
-            </div>
-          </div>
-
-          <!-- Kartu 2: Apa Guna Run Ini -->
-          <div class="explainer-card">
-            <div class="explainer-card-title">
-              <span class="explainer-badge-num">2</span>
-              <span>Apa Guna Dashboard / Run Ini?</span>
-            </div>
-            <div class="explainer-card-body">
-              Sebagai <strong>Pusat Komando (Mission Control)</strong> otomatis yang mengorkestrasi pelatihan AI di 4 Virtual Machine nyata. Sistem mengatur jadwal ronde, mendistribusikan bobot via protokol Flower gRPC, memantau penggunaan RAM & CPU live, serta menyimpan model checkpoint terbaik (<code>best.pt</code>).
-              <div class="explainer-analogy-box">
-                🎯 <strong>Fungsi:</strong> Menguji coba metode pembelajaran mesin secara otomatis, aman, dan dapat diulang kembali (reproducible).
-              </div>
-            </div>
-          </div>
-
-          <!-- Kartu 3: Apa Eksperimen yang Sedang Diuji -->
-          <div class="explainer-card">
-            <div class="explainer-card-title">
-              <span class="explainer-badge-num">3</span>
-              <span>Apa Eksperimen yang Sedang Diuji?</span>
-            </div>
-            <div class="explainer-card-body">
-              Menguji tolok ukur (<em>benchmark</em>) <strong>6 algoritma FL</strong> (FedAvg, FedProx, SCAFFOLD, FedBN, FedBB, FedSOL) untuk mendeteksi <strong>27 kelainan jantung</strong> pada sinyal 12-lead EKG menghadapi 3 tantangan dunia nyata (<em>Non-IID</em>):
-              <ul style="margin: 0.25rem 0 0 1rem; padding: 0;">
-                <li><strong>Feature Shift</strong>: Beda merk alat & sampling sinyal.</li>
-                <li><strong>Label Skew</strong>: Sebaran jenis penyakit tidak merata.</li>
-                <li><strong>Duration Skew</strong>: Durasi rekam sinyal pasien berbeda.</li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- Kartu 4: Bagaimana 1 Ronde Berjalan -->
-          <div class="explainer-card">
-            <div class="explainer-card-title">
-              <span class="explainer-badge-num">4</span>
-              <span>Bagaimana 1 Ronde FL Bekerja?</span>
-            </div>
-            <div class="explainer-card-body">
-              Setiap ronde pelatihan berlangsung dalam 4 langkah siklus:
-              <ol style="margin: 0.25rem 0 0 1rem; padding: 0; line-height: 1.4;">
-                <li><strong>Broadcast:</strong> Server mengirim model global ke 3 klien.</li>
-                <li><strong>Local Fit:</strong> Klien melatih model dengan data privatnya.</li>
-                <li><strong>Upload:</strong> Klien mengirim balik update bobot model ke server.</li>
-                <li><strong>Agregasi:</strong> Server menggabungkan update jadi model baru.</li>
-              </ol>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- ==============================================================================
-         2. PANEL KONTROL & RINGKASAN BERJALAN (ROW 1: 2 KOLOM)
-         ============================================================================== -->
-    <div class="row-grid-2col" id="row1ControlOverview">
-
-      <!-- KOLOM KIRI: RUN CONTROL PANEL (FORM PENGATURAN) -->
-      <section class="card panel-run-control" id="panelRunControl">
-        <div class="card-header">
-          <div>
-            <div class="card-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
-              Run Control Panel
-            </div>
-            <div class="card-subtitle">Konfigurasi algoritma federasi, hyperparameter, dan node klien aktif</div>
-          </div>
-          <span class="badge-status online" id="ctrlStatusBadge">Siap Dijalankan</span>
-        </div>
-
-        <div class="card-body">
-          <form id="formExperimentControl">
-            <!-- Pilihan Algoritma Federasi (Grid 7 Metode) -->
-            <div class="form-group full-width">
-              <label class="label-heading">Algoritma Federated Learning</label>
-              <div class="strategy-selector-grid">
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="fedavg">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">FedAvg</span>
-                    <span class="strat-desc">Baseline Standard</span>
-                  </div>
-                </label>
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="fedprox">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">FedProx</span>
-                    <span class="strat-desc">Proximal Term &mu;</span>
-                  </div>
-                </label>
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="scaffold">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">SCAFFOLD</span>
-                    <span class="strat-desc">Control Variates</span>
-                  </div>
-                </label>
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="fedbn" checked>
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">FedBN</span>
-                    <span class="strat-desc">Local BatchNorm</span>
-                  </div>
-                </label>
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="fedbb">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">FedBB</span>
-                    <span class="strat-desc">PNB Loss + CBR &alpha;</span>
-                  </div>
-                </label>
-                <label class="strategy-pill">
-                  <input type="radio" name="strategy" value="fedsol">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">FedSOL</span>
-                    <span class="strat-desc">Subspace Drift &mu;</span>
-                  </div>
-                </label>
-                <label class="strategy-pill pill-sequential">
-                  <input type="radio" name="strategy" value="all">
-                  <div class="strategy-pill-content">
-                    <span class="strat-name">Runtut (All)</span>
-                    <span class="strat-desc">Multi-Sesi Otomatis</span>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            <!-- MODULAR OPTIONS PANEL: Menyesuaikan parameter khusus algoritma terpilih -->
-            <div class="modular-params-panel" id="modularParamsPanel">
-              <div class="modular-header">
-                <span class="modular-title" id="modularTitle">Parameter Khusus: FedBN</span>
-                <span class="modular-badge" id="modularBadge">Personalized BN</span>
-              </div>
-              <div class="modular-body" id="modularBody">
-                <!-- Dirender dinamis lewat JS -->
-              </div>
-            </div>
-
-            <!-- Hyperparameters Grid Padat -->
-            <div class="hyperparam-grid">
-              <div class="form-group">
-                <label for="inputNumRounds">Jumlah Ronde</label>
-                <input type="number" id="inputNumRounds" name="num_rounds" min="1" max="200" value="40" required>
-              </div>
-
-              <div class="form-group">
-                <label for="inputLocalEpochs">Local Epochs</label>
-                <input type="number" id="inputLocalEpochs" name="local_epochs" min="1" max="20" value="1" required>
-              </div>
-
-              <div class="form-group">
-                <label for="inputBatchSize">Batch Size</label>
-                <input type="number" id="inputBatchSize" name="batch_size" min="8" max="256" step="8" value="128" required>
-              </div>
-
-              <div class="form-group">
-                <label for="inputLearningRate">Learning Rate</label>
-                <input type="number" id="inputLearningRate" name="learning_rate" step="0.0001" min="0.00001" max="0.1" value="0.001" required>
-              </div>
-
-              <div class="form-group">
-                <label for="inputProximalMu">Mu / Proximal Term</label>
-                <input type="number" id="inputProximalMu" name="proximal_mu" step="0.001" min="0" max="1.0" value="0.01">
-              </div>
-
-              <div class="form-group">
-                <label for="inputRandomSeed">Random Seed</label>
-                <input type="number" id="inputRandomSeed" name="seed" min="0" max="99999" value="42">
-              </div>
-
-              <div class="form-group">
-                <label for="inputOptimizer">Optimizer Lokal (SCAFFOLD selalu SGD)</label>
-                <select id="inputOptimizer" name="optimizer">
-                  <option value="adam" selected>Adam</option>
-                  <option value="sgd">SGD (tanpa momentum)</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- CHECKLIST CLIENT AKTIF -->
-            <div class="form-group full-width client-toggles-wrapper">
-              <label class="label-heading">Checklist Node Klien yang Berpartisipasi</label>
-              <div class="client-toggles-grid">
-                <label class="client-checkbox-card" id="chkWrapVm2">
-                  <input type="checkbox" id="chkClientVm2" name="active_clients" value="vm2" checked>
-                  <div class="chk-content">
-                    <span class="chk-title">Client 1: PTB-XL</span>
-                    <span class="chk-meta">10.34.100.122 • 19,532 Sampel (Feature Shift)</span>
-                  </div>
-                </label>
-
-                <label class="client-checkbox-card" id="chkWrapVm3">
-                  <input type="checkbox" id="chkClientVm3" name="active_clients" value="vm3" checked>
-                  <div class="chk-content">
-                    <span class="chk-title">Client 2: Chapman-Ningbo</span>
-                    <span class="chk-meta">10.34.100.123 • 44,180 Sampel (Label Skew)</span>
-                  </div>
-                </label>
-
-                <label class="client-checkbox-card" id="chkWrapVm4">
-                  <input type="checkbox" id="chkClientVm4" name="active_clients" value="vm4" checked>
-                  <div class="chk-content">
-                    <span class="chk-title">Client 3: G12EC</span>
-                    <span class="chk-meta">10.34.100.125 • 9,355 Sampel (Duration Skew)</span>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            <!-- Tombol Aksi Form -->
-            <div class="action-buttons-row">
-              <button type="button" class="btn btn-primary" id="btnStartTraining">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                Mulai Eksperimen
-              </button>
-              <button type="button" class="btn btn-secondary-accent" id="btnQueueRun" hidden title="Masukkan parameter run ini ke antrean eksekusi">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                Antrikan Run
-              </button>
-              <button type="button" class="btn btn-secondary" id="btnResetExperiment">
-                Reset Config
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <!-- KOLOM KANAN: RUN OVERVIEW (PROGRESS LIVE) -->
-      <section class="card panel-run-overview" id="panelRunOverview" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-              Run Overview & Progress Live
-            </div>
-            <div class="card-subtitle">Pemantauan eksekusi federasi, estimasi durasi, dan siklus pipeline ronde</div>
-          </div>
-          <span class="badge-status online" id="overviewActiveStratBadge">FEDBN</span>
-        </div>
-
-        <div class="card-body">
-          <!-- Metrik Angka Besar (Grid 4 Card) -->
-          <div class="big-metrics-grid">
-            <div class="metric-card">
-              <span class="metric-label">Ronde Berjalan</span>
-              <div class="metric-value-huge" id="overviewRoundVal">Standby</div>
-              <span class="metric-sub" id="overviewRoundSub">Target: 50 Ronde</span>
-            </div>
-
-            <div class="metric-card">
-              <span class="metric-label">Elapsed / ETA Selesai</span>
-              <div class="metric-value-huge highlight" id="overviewTimeVal">00m 00s</div>
-              <span class="metric-sub" id="overviewEtaSub">Estimasi: Siap dimulai</span>
-            </div>
-
-            <div class="metric-card">
-              <span class="metric-label">Kecepatan Pelatihan</span>
-              <div class="metric-value-huge" id="overviewSpeedVal">--</div>
-              <span class="metric-sub" id="overviewSpeedSub">Detik / ronde federasi</span>
-            </div>
-
-            <div class="metric-card">
-              <span class="metric-label">Partisipasi Klien</span>
-              <div class="metric-value-huge" id="overviewClientsVal">0 / 3</div>
-              <span class="metric-sub" id="overviewClientsSub">Semua silo siap</span>
-            </div>
-          </div>
-
-          <!-- Progress Visual Ganda (Total Progress + Local Round Progress) -->
-          <div class="dual-progress-section">
-            <!-- Progress Bar 1: Total Training -->
-            <div class="progress-bar-group">
-              <div class="progress-labels">
-                <span class="label-title">Total Progress Training:</span>
-                <span class="label-percent mono" id="progressTotalPct">0%</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill fill-primary" id="progressTotalFill" style="width: 0%;"></div>
-              </div>
-            </div>
-
-            <!-- Progress Bar 2: Local Round Batch Progress -->
-            <div class="progress-bar-group">
-              <div class="progress-labels">
-                <span class="label-title">Progress Ronde Lokal Berjalan:</span>
-                <span class="label-percent mono" id="progressBatchPct">0% (Standby)</span>
-              </div>
-              <div class="progress-track track-subtle">
-                <div class="progress-fill fill-secondary" id="progressBatchFill" style="width: 0%;"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- STATUS FASE SAAT INI (VISUAL STEPPER PIPELINE) -->
-          <div class="pipeline-stepper-box">
-            <div class="stepper-header">
-              <span class="stepper-label">Siklus Fase Saat Ini:</span>
-              <span class="phase-active-tag" id="activePhaseBadge">Standby (Idle)</span>
-            </div>
-
-            <div class="pipeline-steps-track" id="pipelineStepsTrack">
-              <div class="step-item" id="stepBroadcast">
-                <div class="step-dot">1</div>
-                <div class="step-info">
-                  <div class="step-name">Broadcasting</div>
-                  <div class="step-desc">Kirim bobot global $W_t$</div>
-                </div>
-              </div>
-
-              <div class="step-divider"></div>
-
-              <div class="step-item" id="stepLocalTrain">
-                <div class="step-dot">2</div>
-                <div class="step-info">
-                  <div class="step-name">Local Training</div>
-                  <div class="step-desc">Epoch lokal di 3 VM</div>
-                </div>
-              </div>
-
-              <div class="step-divider"></div>
-
-              <div class="step-item" id="stepAggregate">
-                <div class="step-dot">3</div>
-                <div class="step-info">
-                  <div class="step-name">Aggregating</div>
-                  <div class="step-desc">Agregasi server Flower</div>
-                </div>
-              </div>
-
-              <div class="step-divider"></div>
-
-              <div class="step-item" id="stepEvaluation">
-                <div class="step-dot">4</div>
-                <div class="step-info">
-                  <div class="step-name">Evaluation</div>
-                  <div class="step-desc">Simpan Checkpoint Model</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
     </div>
 
-    <!-- ==============================================================================
-         3. TOPOLOGI JARINGAN & METRIK NODE KLIEN (ROW 2 - MINI GRAFANA / NODE EXPORTER)
-         ============================================================================== -->
-    <section class="card full-width" id="row2NodeExporter">
-      <div class="card-header">
-        <div>
-          <div class="card-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            Topologi Jaringan & Metrik Node Klien (Mini Grafana / Node Exporter)
-          </div>
-          <div class="card-subtitle">
-            Telemetri utilisasi sumber daya, konektivitas gRPC Flower Server, dan karakteristik non-IID 4 Virtual Machine (10.34.100.0/24)
+    <div class="grid-12">
+      <div class="panel col-8" id="panelCurve">
+        <div class="panel__head">
+          <div><h2 class="panel__title" id="curveTitle">Macro-F1 validasi per round</h2><p class="panel__desc" id="curveDesc">Satu garis per metode, round terbaik ditandai lingkaran penuh</p></div>
+          <div class="panel__actions">
+            <div class="tabs" role="tablist" id="metricTabs" aria-label="Metrik">
+              <button type="button" class="tab" role="tab" data-metric="f1" aria-selected="true">Macro-F1</button>
+              <button type="button" class="tab" role="tab" data-metric="auroc" aria-selected="false">AUROC</button>
+              <button type="button" class="tab" role="tab" data-metric="loss" aria-selected="false">Loss</button>
+            </div>
           </div>
         </div>
-        <div class="header-actions-group">
-          <span class="badge-status online" id="clusterTotalSamplesBadge">73,067 Sampel 12-Lead</span>
-          <span class="badge-status online">Subnet: 10.34.100.0/24</span>
+        <div class="panel__body stack">
+          <div class="chips" id="methodChips"></div>
+          <div class="chart chart--draw" id="curveWrap"><canvas id="curveChart" role="img" aria-label="Kurva Macro-F1 per round untuk setiap metode"></canvas></div>
+          <div class="table-wrap" id="curveTableWrap" hidden></div>
+          <p class="small muted chart__note" id="curveNote">Round terbaik dipilih dari data validasi.</p>
         </div>
+        <div class="panel__foot"><span class="small muted" id="curveSource"></span><button type="button" class="btn btn--ghost btn--sm" id="btnCurveTable">Lihat tabel</button></div>
       </div>
 
-      <div class="card-body">
-        <div class="topology-hierarchical-container">
-
-          <!-- TIER 1: CENTRAL SERVER (ATAS) -->
-          <div class="topology-server-zone">
-            <!-- CARD 1: SERVER ORCHESTRATOR (VM 1) -->
-            <div class="exporter-node-card is-server is-online" id="exporterCardVm1">
-              <div class="node-card-top">
-                <div class="node-badge-role srv-role">PUSAT ORKESTRASI & AGREGASI (SERVER)</div>
-                <span class="badge-status online" id="badgeVm1">Standby</span>
-              </div>
-
-              <div class="node-card-main">
-                <div class="node-icon-wrapper server-bg">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-                </div>
-                <div>
-                  <h3 class="node-host-title">VM 1 — Central Flower Server</h3>
-                  <div class="node-host-ip mono">10.34.100.114 • Container: fl-dashboard</div>
-                </div>
-              </div>
-
-              <div class="node-telemetry-strip" id="timingVm1">
-                Flower gRPC :8081 • Web UI :8501 • Standby
-              </div>
-
-              <!-- Grafana Resource Gauges -->
-              <div class="resource-gauges-container">
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">RAM Terpakai:</span>
-                    <span class="gauge-stat mono" id="serverRamStat">34.5% (2.8 GB / 8.0 GB)</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-ram" id="serverRamFill" style="width: 34.5%;"></div>
-                  </div>
-                </div>
-
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">CPU Load:</span>
-                    <span class="gauge-stat mono" id="serverCpuStat">6% Core Load</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-cpu" id="serverCpuFill" style="width: 6%;"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="node-card-footer">
-                <div class="footer-meta">
-                  <span>Agregasi: <strong>FedAvg/Prox/SCAFFOLD/BN/BB/SOL</strong></span>
-                  <span>Mount: <code class="mono">results/</code>, <code class="mono">logs/</code></span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- CONNECTOR HUB: 3 CABANG TITIK-TITIK & PANAH DUA ARAH KE 3 KLIEN -->
-          <div class="topology-connector-hub">
-            <svg class="connector-svg-canvas" viewBox="0 0 960 85" preserveAspectRatio="none">
-              <defs>
-                <marker id="arrowDown" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#3b82f6"/>
-                </marker>
-                <marker id="arrowUp" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 8 1 L 0 5 L 8 9 z" fill="#8b5cf6"/>
-                </marker>
-              </defs>
-
-              <!-- Line 1: Ke Client 1 (VM 2 Kiri) -->
-              <path class="connector-dotted-line" d="M 480 0 C 480 40, 160 30, 160 76" marker-end="url(#arrowDown)"/>
-              <path class="connector-dotted-line reverse-flow" d="M 160 76 C 160 30, 480 40, 480 0"/>
-
-              <!-- Line 2: Ke Client 2 (VM 3 Tengah) -->
-              <path class="connector-dotted-line" d="M 480 0 L 480 76" marker-end="url(#arrowDown)"/>
-              <path class="connector-dotted-line reverse-flow" d="M 480 76 L 480 0"/>
-
-              <!-- Line 3: Ke Client 3 (VM 4 Kanan) -->
-              <path class="connector-dotted-line" d="M 480 0 C 480 40, 800 30, 800 76" marker-end="url(#arrowDown)"/>
-              <path class="connector-dotted-line reverse-flow" d="M 800 76 C 800 30, 480 40, 480 0"/>
-            </svg>
-
-            <!-- Floating Informational Badges on the Bus -->
-            <div class="connector-badge-strip">
-              <span class="connector-pill-info pill-aggregation" title="Proses penggabungan bobot model di VM 1">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                Agregasi Global (FedAvg/Prox/SCAFFOLD/BN/BB/SOL)
-              </span>
-              <span class="connector-pill-info" title="Arah transmisi model">
-                <span style="color: #3b82f6;">⬇ Broadcast Bobot ($w_t$)</span>
-                <span style="color: #64748b;">|</span>
-                <span style="color: #8b5cf6;">⬆ Kirim Gradien Lokal ($w_{t+1}^k$)</span>
-              </span>
-              <span class="connector-pill-info pill-privacy" title="Jaminan privasi data medis">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                Zero Raw Data Sharing (Data EKG Tetap di Silo Klien)
-              </span>
-            </div>
-          </div>
-
-          <!-- TIER 2: 3 CLIENTS (BAWAH) -->
-          <div class="topology-clients-zone">
-
-            <!-- CARD 2: VM 2 (CLIENT 1 - PTB-XL) -->
-            <div class="exporter-node-card is-client is-offline" id="exporterCardVm2">
-              <div class="node-card-top">
-                <div class="node-badge-role client-role">NODE SILO 1 (CLIENT 1)</div>
-                <span class="badge-status offline" id="badgeVm2">Offline</span>
-              </div>
-
-              <div class="node-card-main">
-                <div class="node-icon-wrapper client-bg">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                </div>
-                <div>
-                  <h3 class="node-host-title">VM 2 — PTB-XL</h3>
-                  <div class="node-host-ip mono">10.34.100.122 • 19,532 Sampel</div>
-                </div>
-              </div>
-
-              <div class="node-telemetry-strip" id="timingVm2">
-                Menunggu Sesi Training Dimulai...
-              </div>
-
-              <!-- Grafana Resource Gauges -->
-              <div class="resource-gauges-container">
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">RAM Terpakai:</span>
-                    <span class="gauge-stat mono" id="ramStatVm2">39.0% (3.1 GB / 8.0 GB)</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-ram" id="ramFillVm2" style="width: 39%;"></div>
-                  </div>
-                </div>
-
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">CPU Load:</span>
-                    <span class="gauge-stat mono" id="cpuStatVm2">12% Load</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-cpu" id="cpuFillVm2" style="width: 12%;"></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Non-IID Badge & Expand Button -->
-              <div class="node-card-footer">
-                <span class="non-iid-pill tag-feature">Feature Shift</span>
-                <button type="button" class="btn btn-secondary btn-xs btn-expand-dataset" data-client="vm2">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  Detail 27 Kelas
-                </button>
-              </div>
-            </div>
-
-            <!-- CARD 3: VM 3 (CLIENT 2 - CHAPMAN-NINGBO) -->
-            <div class="exporter-node-card is-client is-offline" id="exporterCardVm3">
-              <div class="node-card-top">
-                <div class="node-badge-role client-role">NODE SILO 2 (CLIENT 2)</div>
-                <span class="badge-status offline" id="badgeVm3">Offline</span>
-              </div>
-
-              <div class="node-card-main">
-                <div class="node-icon-wrapper client-bg">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                </div>
-                <div>
-                  <h3 class="node-host-title">VM 3 — Chapman-Ningbo</h3>
-                  <div class="node-host-ip mono">10.34.100.123 • 44,180 Sampel</div>
-                </div>
-              </div>
-
-              <div class="node-telemetry-strip" id="timingVm3">
-                Menunggu Sesi Training Dimulai...
-              </div>
-
-              <!-- Grafana Resource Gauges -->
-              <div class="resource-gauges-container">
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">RAM Terpakai:</span>
-                    <span class="gauge-stat mono" id="ramStatVm3">44.0% (3.5 GB / 8.0 GB)</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-ram" id="ramFillVm3" style="width: 44%;"></div>
-                  </div>
-                </div>
-
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">CPU Load:</span>
-                    <span class="gauge-stat mono" id="cpuStatVm3">14% Load</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-cpu" id="cpuFillVm3" style="width: 14%;"></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Non-IID Badge & Expand Button -->
-              <div class="node-card-footer">
-                <span class="non-iid-pill tag-label">Label Skew</span>
-                <button type="button" class="btn btn-secondary btn-xs btn-expand-dataset" data-client="vm3">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  Detail 27 Kelas
-                </button>
-              </div>
-            </div>
-
-            <!-- CARD 4: VM 4 (CLIENT 3 - G12EC) -->
-            <div class="exporter-node-card is-client is-offline" id="exporterCardVm4">
-              <div class="node-card-top">
-                <div class="node-badge-role client-role">NODE SILO 3 (CLIENT 3)</div>
-                <span class="badge-status offline" id="badgeVm4">Offline</span>
-              </div>
-
-              <div class="node-card-main">
-                <div class="node-icon-wrapper client-bg">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                </div>
-                <div>
-                  <h3 class="node-host-title">VM 4 — G12EC (CinC 2020)</h3>
-                  <div class="node-host-ip mono">10.34.100.125 • 9,355 Sampel</div>
-                </div>
-              </div>
-
-              <div class="node-telemetry-strip" id="timingVm4">
-                Menunggu Sesi Training Dimulai...
-              </div>
-
-              <!-- Grafana Resource Gauges -->
-              <div class="resource-gauges-container">
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">RAM Terpakai:</span>
-                    <span class="gauge-stat mono" id="ramStatVm4">33.6% (2.7 GB / 8.0 GB)</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-ram" id="ramFillVm4" style="width: 33.6%;"></div>
-                  </div>
-                </div>
-
-                <div class="gauge-row">
-                  <div class="gauge-labels">
-                    <span class="gauge-name">CPU Load:</span>
-                    <span class="gauge-stat mono" id="cpuStatVm4">10% Load</span>
-                  </div>
-                  <div class="gauge-track">
-                    <div class="gauge-fill fill-cpu" id="cpuFillVm4" style="width: 10%;"></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Non-IID Badge & Expand Button -->
-              <div class="node-card-footer">
-                <span class="non-iid-pill tag-duration">Duration Skew</span>
-                <button type="button" class="btn btn-secondary btn-xs btn-expand-dataset" data-client="vm4">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  Detail 27 Kelas
-                </button>
-              </div>
-            </div>
-
-          </div>
+      <div class="panel col-4" id="panelTopo">
+        <div class="panel__head"><div><h2 class="panel__title">Server dan tiga client</h2><p class="panel__desc" id="topoDesc">Garis bergerak hanya saat data dikirim</p></div></div>
+        <div class="panel__body topo">
+          <div class="node" id="nodeServer"></div>
+          <div class="topo__rail" id="lineDown" aria-hidden="true"></div>
+          <div class="topo__clients" id="nodeClients"></div>
+        </div>
       </div>
-    </section>
-
-    <!-- ==============================================================================
-         4. METRIK EVALUASI & GRAFIK REAL-TIME (ROW 3)
-         ============================================================================== -->
-    <div class="row-grid-2col row-metrics-leaderboard" id="row3MetricsLeaderboard">
-
-      <!-- MODUL GRAFIK GARIS SINKRON -->
-      <section class="card panel-metrics-chart" id="cardMetricsPlots">
-        <div class="card-header">
-          <div>
-            <div class="card-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-              Kurva Konvergensi Metrik Real-Time
-            </div>
-            <div class="card-subtitle" id="metricPlotSubtitle">Perbandingan performa 6 algoritma FL atau konvergensi per-node klien</div>
-          </div>
-
-          <div class="chart-controls-wrapper">
-            <!-- Auto-Refresh Toggle Button -->
-            <button type="button" class="btn btn-secondary btn-xs btn-auto-refresh" id="btnToggleChartAutoRefresh" title="Jeda atau aktifkan auto-refresh kurva grafik">
-              <span class="status-dot dot-online" id="dotChartAutoRefresh"></span>
-              <span id="textChartAutoRefresh">Auto-Update: Aktif</span>
-            </button>
-
-            <!-- Mode Switcher: Comparison vs Clients -->
-            <div class="segmented-control" id="chartViewModeTabs">
-              <button type="button" class="seg-btn active" data-viewmode="comparison">Komparasi 6 Metode</button>
-              <button type="button" class="seg-btn" data-viewmode="clients">Sesi / Per-Klien</button>
-            </div>
-
-            <!-- Run Selector (Live vs Archive) -->
-            <div class="run-selector-box" id="chartRunSelectorBox" style="display: none;">
-              <label for="chartRunSelector" class="form-label-xs">Sesi:</label>
-              <select id="chartRunSelector" class="form-select-sm">
-                <option value="latest">⚡ Sesi Terakhir (Live / Default)</option>
-              </select>
-            </div>
-
-            <div class="chart-tools" id="chartTools">
-              <button type="button" class="tool-btn" id="btnChartFocus" title="Fokuskan sumbu-Y pada rentang data (bukan 0–1)">Fokus Y</button>
-              <button type="button" class="tool-btn" id="btnChartTable" title="Tampilkan sebagai tabel (aksesibel)">Tabel</button>
-              <button type="button" class="tool-btn" id="btnChartExport" title="Unduh grafik sebagai PNG">PNG</button>
-            </div>
-
-            <!-- Metric Switcher -->
-            <div class="segmented-control metric-control" id="chartMetricTabs">
-              <button type="button" class="seg-btn active" data-metric="f1">Macro-F1</button>
-              <button type="button" class="seg-btn" data-metric="auroc">AUROC</button>
-              <button type="button" class="seg-btn" data-metric="loss">Loss</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <!-- STRIP 1: 6 STRATEGIES COMPARISON CHECKLIST -->
-          <div class="convergence-toggles-strip" id="stripStrategiesToggles">
-            <span class="conv-label">Metode FL:</span>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratFedavg" checked>
-              <span class="conv-pill pill-fedavg">FedAvg</span>
-            </label>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratFedprox" checked>
-              <span class="conv-pill pill-fedprox">FedProx</span>
-            </label>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratScaffold" checked>
-              <span class="conv-pill pill-scaffold">SCAFFOLD</span>
-            </label>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratFedbn" checked>
-              <span class="conv-pill pill-fedbn">FedBN</span>
-            </label>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratFedbb" checked>
-              <span class="conv-pill pill-fedbb">FedBB</span>
-            </label>
-            <label class="conv-check conv-strat">
-              <input type="checkbox" id="chkStratFedsol" checked>
-              <span class="conv-pill pill-fedsol">FedSOL</span>
-            </label>
-          </div>
-
-          <!-- STRIP 2: PER-CLIENT CONVERGENCE CHECKLIST STRIP (ACTIVE IN CLIENTS MODE) -->
-          <div class="convergence-toggles-strip" id="stripClientsToggles" style="display: none;">
-            <span class="conv-label">Visibilitas Garis:</span>
-            <label class="conv-check conv-global">
-              <input type="checkbox" id="chkShowGlobal" checked>
-              <span class="conv-pill pill-global">Global Model</span>
-            </label>
-            <label class="conv-check conv-ptbxl">
-              <input type="checkbox" id="chkShowVm2" checked>
-              <span class="conv-pill pill-vm2">PTB-XL (VM 2)</span>
-            </label>
-            <label class="conv-check conv-chapman">
-              <input type="checkbox" id="chkShowVm3" checked>
-              <span class="conv-pill pill-vm3">Chapman (VM 3)</span>
-            </label>
-            <label class="conv-check conv-g12ec">
-              <input type="checkbox" id="chkShowVm4" checked>
-              <span class="conv-pill pill-vm4">G12EC (VM 4)</span>
-            </label>
-          </div>
-
-          <!-- Inspect Archive Banner -->
-          <div class="inspect-banner" id="inspectBanner" style="display: none;">
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <span class="badge-status online" style="font-size: 0.65rem;">ARSIP HISTORIS</span>
-              <span>Run: <strong id="inspectRunId" class="mono">--</strong></span>
-              <span id="inspectRunDetails" class="text-muted"></span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.6rem;">
-              <button type="button" class="btn-link" id="btnExitInspect" style="color: #ef4444; font-weight: 600;">✕ Kembali ke Sesi Terakhir</button>
-            </div>
-          </div>
-
-          <!-- Canvas Chart -->
-          <div class="chart-wrapper" id="chartCanvasWrap">
-            <canvas id="liveMetricChart"></canvas>
-          </div>
-          <div class="chart-table-wrap" id="chartTableWrap" hidden></div>
-        </div>
-      </section>
-
-      <!-- MODUL TABEL KOMPARASI MODEL (LEADERBOARD) -->
-      <section class="card panel-leaderboard" id="cardBenchmarkComparison">
-        <div class="card-header">
-          <div>
-            <div class="card-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/><path d="M3 20h18"/></svg>
-              Tabel Komparasi Model (Leaderboard)
-            </div>
-            <div class="card-subtitle">
-              Peringkat evaluasi empiris 6 algoritma FL terhadap heterogenitas klinis EKG
-            </div>
-          </div>
-          <div class="header-actions-group">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshBenchmark" title="Segarkan tabel leaderboard">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              Segarkan
-            </button>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="compact-table" id="benchmarkTable">
-              <thead>
-                <tr>
-                  <th>Metode</th>
-                  <th>Target Heterogenitas</th>
-                  <th>Ronde Konvergen</th>
-                  <th>Best Macro-F1</th>
-                  <th>AUROC</th>
-                  <th>Val Loss</th>
-                  <th>Waktu Total</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="benchmarkTableBody">
-                <!-- Dynamically populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
     </div>
 
-    <!-- ==============================================================================
-         ANALISIS HASIL: DATA UJI, KOMUNIKASI, PER KELAS
-         ============================================================================== -->
-    <section class="card full-width" id="cardAnalysis" style="margin-top: 1.25rem;">
-      <div class="card-header">
-        <div>
-          <div class="card-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="7" width="3" height="11"/><rect x="17" y="14" width="3" height="4"/></svg>
-            Analisis Hasil Eksperimen (Data Uji)
-          </div>
-          <div class="card-subtitle">Round dipilih dari Macro-F1 <strong>validasi</strong>; angka yang ditampilkan adalah metrik <strong>uji</strong> pada round itu. Hanya run berstatus selesai.</div>
-        </div>
-        <div class="header-actions-group">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshAnalysis">Segarkan</button>
-        </div>
-      </div>
-      <div class="card-body">
-        <div class="analysis-tabs">
-          <div class="segmented-control" id="analysisTabs">
-            <button type="button" class="seg-btn active" data-pane="paneAcc">Akurasi (Uji)</button>
-            <button type="button" class="seg-btn" data-pane="paneCurve">Validasi vs Uji</button>
-            <button type="button" class="seg-btn" data-pane="paneComm">Komunikasi</button>
-            <button type="button" class="seg-btn" data-pane="paneClass">Per Kelas</button>
-          </div>
-          <select id="analysisMethodSelect" class="form-select-sm" style="display:none;" title="Pilih metode"></select>
-        </div>
-
-        <div id="analysisEmpty" class="analysis-empty" style="display:none;">
-          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="48" height="44" rx="6"/><polyline points="14,36 24,36 28,26 34,44 39,32 44,36 50,36"/></svg>
-          <div><strong>Belum ada run selesai dengan data uji.</strong><br>Jalankan eksperimen dengan kode terbaru (split per pasien); hasilnya muncul di sini otomatis.</div>
-        </div>
-
-        <div class="analysis-pane active" id="paneAcc">
-          <div class="analysis-split">
-            <div class="analysis-chart"><canvas id="analysisAccChart"></canvas></div>
-            <div class="table-responsive">
-              <table class="compact-table" id="analysisAccTable">
-                <thead><tr><th>Metode</th><th>n</th><th>Macro-F1</th><th>AUROC</th><th>d/round</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </div>
-          <p class="analysis-note">Batang = rata-rata antar seed; titik = tiap seed; garis = ± simpangan baku (hanya jika n ≥ 2). Variasi antar seed lebih penting daripada selisih kecil antar batang.</p>
-        </div>
-
-        <div class="analysis-pane" id="paneCurve">
-          <div class="analysis-chart"><canvas id="analysisCurveChart"></canvas></div>
-          <p class="analysis-note">Garis vertikal putus-putus menandai round terpilih (Macro-F1 validasi tertinggi). Jarak antara kurva validasi dan uji menunjukkan seberapa optimistis angka validasi.</p>
-        </div>
-
-        <div class="analysis-pane" id="paneComm">
-          <div class="analysis-chart"><canvas id="analysisCommChart"></canvas></div>
-          <p class="analysis-note">Rata-rata volume per round untuk ketiga client, dalam MiB (1 MiB = 1.048.576 byte). FedBN lebih kecil (tanpa BatchNorm); SCAFFOLD sekitar dua kali lipat (membawa control variate).</p>
-        </div>
-
-        <div class="analysis-pane" id="paneClass">
-          <div id="analysisHeatmap" class="heatmap"></div>
-          <div class="hm-scale"><span>F1 0</span><span class="bar"></span><span>1</span><span style="margin-left:0.75rem;">garis diagonal = kelas tanpa sampel positif di data uji client itu</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==============================================================================
-         ROW 4: RIWAYAT EKSPERIMEN & CHECKPOINT MODEL (RUN LAMPAU - FULL CARD)
-         ============================================================================== -->
-    <section class="card full-width" id="cardHistoricalRunsMain" style="margin-top: 1.25rem;">
-      <div class="card-header">
-        <div>
-          <div class="card-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
-            Riwayat Eksperimen & Checkpoint Model (Run Lampau)
-          </div>
-          <div class="card-subtitle">
-            Seluruh run tersimpan permanen di <code>results/runs/</code> (append-only). Klik <strong>🔍 Kurva</strong> untuk menampilkan grafik konvergensi pada modul di atas.
-          </div>
-        </div>
-        <div class="header-actions-group">
-          <select id="filterHistoryStrategyMain" class="form-select-sm" title="Filter berdasarkan algoritma">
-            <option value="all">Semua Algoritma</option>
-            <option value="fedavg">FedAvg</option>
-            <option value="fedprox">FedProx</option>
-            <option value="scaffold">SCAFFOLD</option>
-            <option value="fedbn">FedBN</option>
-            <option value="fedbb">FedBB</option>
-            <option value="fedsol">FedSOL</option>
+    <div class="panel" id="panelHistory">
+      <div class="panel__head">
+        <div><h2 class="panel__title">Riwayat run</h2><p class="panel__desc">Semua run tersimpan permanen di results/runs</p></div>
+        <div class="panel__actions">
+          <select class="input" id="histMethod" aria-label="Filter metode"><option value="all">Semua metode</option></select>
+          <select class="input" id="histStatus" aria-label="Filter status">
+            <option value="all">Semua status</option><option value="completed">Selesai</option><option value="running">Berjalan</option><option value="interrupted">Dihentikan</option><option value="failed">Gagal</option>
           </select>
-          <select id="filterHistoryStatusMain" class="form-select-sm" title="Filter berdasarkan status run">
-            <option value="all">Semua Status</option>
-            <option value="completed">Completed (Selesai)</option>
-            <option value="running">Running (Berjalan)</option>
-            <option value="interrupted">Interrupted (Dihentikan)</option>
-            <option value="failed">Failed / Error (Gagal)</option>
-          </select>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshHistoryMain">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-            Segarkan Riwayat
-          </button>
+          <button type="button" class="btn btn--sm" id="btnHistToggle" aria-expanded="false">Tampilkan</button>
         </div>
       </div>
-
-      <div class="card-body">
-        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
-          <table class="compact-table" id="tableHistoryRunsMain">
-            <thead>
-              <tr>
-                <th>ID Eksperimen</th>
-                <th>Waktu Mulai</th>
-                <th>Algoritma</th>
-                <th>Ronde</th>
-                <th>Status</th>
-                <th>Best Macro-F1</th>
-                <th>Final Loss</th>
-                <th>Final AUROC</th>
-                <th>Unduh / Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBodyMain">
-              <tr>
-                <td colspan="9"><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="panel__body" id="histBody" hidden>
+        <div class="table-wrap"><table class="table" id="histTable">
+          <thead><tr><th>Run</th><th>Mulai</th><th>Metode</th><th class="r">Seed</th><th class="r">Round</th><th>Status</th><th class="r">F1 terbaik</th><th>Unduh</th></tr></thead>
+          <tbody id="histRows"><tr><td colspan="8"><div class="skel"></div><div class="skel"></div></td></tr></tbody>
+        </table></div>
       </div>
-    </section>
-
-  </main>
-
-  <!-- ==============================================================================
-       5. DRAWER BAWAH: LOG TERMINAL & RIWAYAT (ROW 4 / COLLAPSIBLE BOTTOM PANEL)
-       ============================================================================== -->
-  <section class="bottom-collapsible-drawer is-minimized" id="bottomDrawerPanel">
-    <!-- Drawer Toggle Header Bar -->
-    <div class="drawer-header" id="drawerHeaderToggle">
-      <div class="drawer-title-group">
-        <button type="button" class="btn-drawer-collapse" id="btnToggleDrawer" aria-label="Toggle Bottom Drawer">
-          <span class="chevron-icon" id="drawerChevronIcon">▲</span>
-        </button>
-        <span class="drawer-heading">Konsol Sistem & Riwayat Eksekusi</span>
-        <span class="drawer-status-dot pulse-dot"></span>
-        <span class="drawer-subtext" id="drawerStatusSummary">Flower Server Standby • Riwayat Siap</span>
-      </div>
-
-      <!-- Drawer Tabs -->
-      <div class="drawer-tabs-wrapper">
-        <button type="button" class="drawer-tab active" data-drawertab="logs" id="tabDrawerLogs">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          Live Terminal Log
-        </button>
-        <button type="button" class="drawer-tab" data-drawertab="history" id="tabDrawerHistory">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
-          Experiment History & Artifacts
-        </button>
-      </div>
-
-      <div class="drawer-actions-right">
-        <button type="button" class="btn btn-secondary btn-xs" id="btnToggleDrawerSize">Layar Penuh</button>
-      </div>
-    </div>
-
-    <!-- Drawer Content Body -->
-    <div class="drawer-body" id="drawerBody">
-
-      <!-- TAB 1: LIVE TERMINAL LOG -->
-      <div class="drawer-tab-content active" id="contentDrawerLogs">
-        <div class="terminal-toolbar">
-          <div class="segmented-control" id="logSourceTabs">
-            <button class="seg-btn active" data-source="server">Server</button>
-            <button class="seg-btn" data-source="vm2">VM 2</button>
-            <button class="seg-btn" data-source="vm3">VM 3</button>
-            <button class="seg-btn" data-source="vm4">VM 4</button>
-            <button class="seg-btn" data-source="all">Semua Node</button>
-          </div>
-
-          <div class="terminal-tools-right">
-            <label class="terminal-checkbox">
-              <input type="checkbox" id="chkAutoScroll" checked>
-              <span>Auto-scroll</span>
-            </label>
-            <button type="button" class="btn btn-secondary btn-xs" id="btnClearLog">Bersihkan</button>
-            <button type="button" class="btn btn-secondary btn-xs" id="btnDownloadModel" title="Unduh checkpoint model terbaik sesi aktif">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              best.pt
-            </button>
-          </div>
-        </div>
-
-        <div class="terminal-console-wrapper" id="logStreamBox">Menunggu sesi training dimulai...
-[SERVER] Flower Server & Dashboard siap menerima parameter dari Run Control Panel.</div>
-      </div>
-
-      <!-- TAB 2: EXPERIMENT HISTORY & ARTIFACTS -->
-      <div class="drawer-tab-content" id="contentDrawerHistory" style="display: none;">
-        <div class="history-toolbar">
-          <div class="history-filters">
-            <select id="filterHistoryStrategy" class="form-select-sm">
-              <option value="all">Semua Algoritma</option>
-              <option value="fedavg">FedAvg</option>
-              <option value="fedprox">FedProx</option>
-              <option value="scaffold">SCAFFOLD</option>
-              <option value="fedbn">FedBN</option>
-              <option value="fedbb">FedBB</option>
-              <option value="fedsol">FedSOL</option>
-            </select>
-            <select id="filterHistoryStatus" class="form-select-sm">
-              <option value="all">Semua Status</option>
-              <option value="completed">Completed (Selesai)</option>
-              <option value="running">Running (Berjalan)</option>
-              <option value="interrupted">Interrupted (Dihentikan)</option>
-              <option value="failed">Failed / Error (Gagal)</option>
-            </select>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshHistory">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              Segarkan Riwayat
-            </button>
-          </div>
-          <span class="text-muted" style="font-size: 0.72rem;">Hasil tersimpan append-only di <code>results/runs/</code></span>
-        </div>
-
-        <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-          <table class="compact-table" id="tableHistoryRuns">
-            <thead>
-              <tr>
-                <th>ID Eksperimen</th>
-                <th>Waktu Mulai</th>
-                <th>Algoritma</th>
-                <th>Ronde</th>
-                <th>Status</th>
-                <th>Best Macro-F1</th>
-                <th>Final Loss</th>
-                <th>Final AUROC</th>
-                <th>Unduh / Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBody">
-              <tr>
-                <td colspan="9"><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
     </div>
   </section>
 
-  <!-- ==============================================================================
-       MODAL EXPAND: DETAIL DATASET & RASIO DISTRIBUSI 27 KELAS
-       ============================================================================== -->
-  <div class="modal-backdrop" id="datasetDetailModal" style="display: none;">
-    <div class="modal-card modal-lg">
-      <div class="modal-header">
-        <div>
-          <div class="modal-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-            <span id="dsModalTitle">Detail Dataset & Analisis Non-IID</span>
+  <!-- ============ BANDINGKAN ============ -->
+  <section class="page" id="page-bandingkan" aria-label="Bandingkan">
+    <div class="panel" id="panelCompare">
+      <div class="panel__head">
+        <div><h2 class="panel__title" id="cmpTitle">Metode mana yang unggul pada data uji</h2><p class="panel__desc" id="cmpDesc">Rata-rata antar seed dengan simpangan baku, round dipilih dari validasi</p></div>
+        <div class="panel__actions">
+          <select class="input" id="cmpMethod" aria-label="Pilih metode" hidden></select>
+          <div class="tabs" role="tablist" id="cmpTabs" aria-label="Jenis perbandingan">
+            <button type="button" class="tab" role="tab" data-view="acc" aria-selected="true">Akurasi</button>
+            <button type="button" class="tab" role="tab" data-view="delta" aria-selected="false">Selisih</button>
+            <button type="button" class="tab" role="tab" data-view="client" aria-selected="false">Per client</button>
+            <button type="button" class="tab" role="tab" data-view="time" aria-selected="false">Waktu</button>
+            <button type="button" class="tab" role="tab" data-view="comm" aria-selected="false">Data</button>
+            <button type="button" class="tab" role="tab" data-view="class" aria-selected="false">Per kelas</button>
           </div>
-          <div class="modal-subtitle" id="dsModalSubtitle">Karakteristik multi-dataset 12-lead EKG dan distribusi 27 kelas klinis</div>
         </div>
-        <button type="button" class="modal-close-btn" id="btnDsModalClose">&times;</button>
       </div>
+      <div class="panel__body" id="cmpBody">
+        <div class="chart" id="cmpChartWrap"><canvas id="cmpChart" role="img" aria-label="Perbandingan metode"></canvas></div>
+        <div class="multiples" id="cmpMultiples" hidden></div>
+        <div id="cmpHeat" hidden></div>
+        <div class="empty" id="cmpEmpty" hidden><strong>Belum ada run selesai dengan data uji.</strong><span>Jalankan eksperimen dengan split per pasien; hasilnya muncul di sini otomatis.</span><button type="button" class="btn btn--primary" data-open-sheet>Mulai run</button></div>
+        <p class="small muted chart__note" id="cmpNote"></p>
+      </div>
+      <div class="panel__foot"><span class="small muted" id="cmpSource"></span></div>
+    </div>
+  </section>
 
-      <div class="modal-body">
-        <!-- Overview Banner -->
-        <div class="dataset-meta-cards-row">
-          <div class="ds-meta-pill">
-            <span class="ds-label">Dataset:</span>
-            <strong id="dsMetaName">--</strong>
-          </div>
-          <div class="ds-meta-pill">
-            <span class="ds-label">Total Sampel Latih:</span>
-            <strong id="dsMetaSamples">-- Rekaman</strong>
-          </div>
-          <div class="ds-meta-pill">
-            <span class="ds-label">IP Node / Host:</span>
-            <strong id="dsMetaIp" class="mono">--</strong>
-          </div>
-          <div class="ds-meta-pill">
-            <span class="ds-label">Perlakuan Non-IID:</span>
-            <strong id="dsMetaNonIID" class="highlight">--</strong>
-          </div>
-        </div>
+  <!-- ============ TENTANG ============ -->
+  <section class="page" id="page-tentang" aria-label="Tentang">
+    <div class="about-grid">
+      <article class="about-card"><h3>Apa itu federated learning?</h3><p>Beberapa rumah sakit melatih satu model bersama tanpa bertukar rekam medis. Yang dikirim hanya bobot model, sehingga data pasien tetap di lokal.</p></article>
+      <article class="about-card"><h3>Apa yang diuji?</h3><p>Enam metode (FedAvg, FedProx, SCAFFOLD, FedBN, FedBB, FedSOL) untuk 27 kelas aritmia pada EKG 12-lead, dengan tiga tantangan non-IID: feature shift, label skew, dan duration skew.</p></article>
+      <article class="about-card"><h3>Untuk apa dasbor ini?</h3><p>Mengatur jadwal round, memantau tiga client, dan menyimpan hasil tiap run secara permanen agar eksperimen dapat diulang dan dibandingkan.</p></article>
+    </div>
 
-        <!-- Non-IID Treatment Analysis Box -->
-        <div class="non-iid-explanation-box" id="dsNonIidDesc">
-          Memuat analisis heterogenitas klinis...
-        </div>
-
-        <!-- 27 Classes Distribution Mini Bar Chart -->
-        <div class="ds-chart-section">
-          <div class="ds-section-title">
-            <span>Rasio Frekuensi Diagnosis 27 Kelas Target EKG</span>
-            <span class="text-muted" style="font-size: 0.68rem;">(Standar PhysioNet / CinC 2020 Multi-Label)</span>
-          </div>
-          <div class="ds-chart-wrapper">
-            <canvas id="datasetClassChart"></canvas>
-          </div>
-        </div>
-
-        <!-- Top Majority vs Minority Classes Table -->
-        <div class="ds-breakdown-grid">
-          <div class="breakdown-card">
-            <h4>Kelas Mayoritas Terbanyak (Top Majority)</h4>
-            <div id="dsMajorityList" class="class-pills-list"></div>
-          </div>
-          <div class="breakdown-card">
-            <h4>Kelas Minoritas Kritis (Top Minority)</h4>
-            <div id="dsMinorityList" class="class-pills-list"></div>
-          </div>
-        </div>
+    <div class="panel">
+      <div class="panel__head"><div><h2 class="panel__title">Satu round: kirim, latih, kembalikan, gabungkan</h2><p class="panel__desc">Empat langkah yang berulang di setiap round</p></div></div>
+      <div class="panel__body">
+        <svg class="flow" viewBox="0 0 900 270" role="img" aria-label="Server mengirim model global ke tiga client, tiap client melatih dengan data lokal, lalu mengirim bobot kembali untuk digabung.">
+          <path class="link" d="M420 104 L150 170"/><path class="link" d="M450 104 L450 170"/><path class="link" d="M480 104 L750 170"/>
+          <rect class="srv" x="340" y="14" width="220" height="90"/>
+          <text class="t-b" x="360" y="48">Server Flower</text><text class="t-muted" x="360" y="68">Menggabungkan bobot</text><text class="t-muted" x="360" y="88">Hanya bobot dan metrik</text>
+          <g><rect class="box" x="40" y="170" width="220" height="88"/><text class="t-b" x="56" y="204">PTB-XL</text><text class="t-muted" x="56" y="224">VM 2</text><polyline class="ecg" points="160,244 178,244 184,230 191,256 198,236 204,244 244,244"/></g>
+          <g><rect class="box" x="340" y="170" width="220" height="88"/><text class="t-b" x="356" y="204">Chapman-Shaoxing</text><text class="t-muted" x="356" y="224">VM 3</text><polyline class="ecg" points="460,244 478,244 484,230 491,256 498,236 504,244 544,244"/></g>
+          <g><rect class="box" x="640" y="170" width="220" height="88"/><text class="t-b" x="656" y="204">G12EC</text><text class="t-muted" x="656" y="224">VM 4</text><polyline class="ecg" points="760,244 778,244 784,230 791,256 798,236 804,244 844,244"/></g>
+          <g><circle class="st" cx="300" cy="140" r="12"/><text class="stn" x="300" y="145">1</text><circle class="st" cx="246" cy="186" r="12"/><text class="stn" x="246" y="191">2</text><circle class="st" cx="600" cy="140" r="12"/><text class="stn" x="600" y="145">3</text><circle class="st" cx="540" cy="38" r="12"/><text class="stn" x="540" y="43">4</text></g>
+        </svg>
+        <p class="small muted chart__note">Data pasien tetap di lokal. 1 Kirim model global ke client · 2 Latih dengan data lokal · 3 Kirim update bobot kembali · 4 Gabungkan menjadi model baru</p>
       </div>
     </div>
-  </div>
 
-  <!-- Application Logic -->
-  <script src="/static/js/app.js?v=3.0"></script>
-  <script src="/static/js/analysis.js?v=1.0"></script>
-  <script src="/static/js/enhance.js?v=1.0"></script>
+    <div class="panel">
+      <div class="panel__head">
+        <div><h2 class="panel__title">Kelas dominan berbeda di tiap client</h2><p class="panel__desc">Jumlah rekaman per kelas, diurutkan dari yang terbanyak</p></div>
+        <div class="panel__actions"><div class="tabs" role="tablist" id="dataTabs" aria-label="Pilih client">
+          <button type="button" class="tab" role="tab" data-client="vm2" aria-selected="true">PTB-XL</button>
+          <button type="button" class="tab" role="tab" data-client="vm3" aria-selected="false">Chapman-Shaoxing</button>
+          <button type="button" class="tab" role="tab" data-client="vm4" aria-selected="false">G12EC</button>
+        </div></div>
+      </div>
+      <div class="panel__body"><div class="chart chart--md"><canvas id="dataChart" role="img" aria-label="Distribusi kelas per client"></canvas></div><p class="small muted chart__note" id="dataNote"></p></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ SHEET KONTROL RUN ============ -->
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" aria-label="Kontrol run" aria-hidden="true">
+  <div class="sheet__head"><h2 class="panel__title">Mulai run baru</h2><button type="button" class="btn btn--ghost btn--sm" id="btnCloseSheet" aria-label="Tutup"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <form class="sheet__body" id="runForm">
+    <label class="field"><span>Metode</span>
+      <select class="input" name="strategy" id="fStrategy">
+        <option value="fedavg">FedAvg</option><option value="fedprox">FedProx</option><option value="scaffold">SCAFFOLD</option>
+        <option value="fedbn">FedBN</option><option value="fedbb">FedBB</option><option value="fedsol">FedSOL</option>
+        <option value="all">Semua metode berurutan</option>
+      </select></label>
+    <div class="form-grid">
+      <label class="field"><span>Round</span><input class="input" type="number" name="num_rounds" min="1" max="200" value="40"></label>
+      <label class="field"><span>Epoch lokal</span><input class="input" type="number" name="local_epochs" min="1" max="20" value="1"></label>
+      <label class="field"><span>Batch size</span><input class="input" type="number" name="batch_size" min="8" max="256" step="8" value="128"></label>
+      <label class="field"><span>Learning rate</span><input class="input" type="number" name="learning_rate" step="0.0001" min="0" value="0.001"></label>
+      <label class="field"><span>Seed</span><input class="input" type="number" name="seed" min="0" max="99999" value="42"></label>
+      <label class="field"><span>Optimizer</span><select class="input" name="optimizer"><option value="adam">Adam</option><option value="sgd">SGD tanpa momentum</option></select></label>
+      <label class="field" data-for="fedprox"><span>Mu (FedProx)</span><input class="input" type="number" name="proximal_mu" step="0.001" min="0" value="0.01"></label>
+      <label class="field" data-for="fedbb"><span>Alpha (FedBB)</span><input class="input" type="number" name="fedbb_alpha" step="0.1" min="0" max="1" value="0.5"></label>
+      <label class="field" data-for="fedsol"><span>Rho (FedSOL)</span><input class="input" type="number" name="fedsol_rho" step="0.01" min="0" value="0.05"></label>
+    </div>
+    <p class="small muted">SCAFFOLD selalu memakai SGD. Pasangan yang adil adalah FedAvg dengan optimizer SGD.</p>
+    <fieldset class="clients"><legend class="label">Client yang ikut</legend>
+      <label class="check"><input type="checkbox" name="client" value="vm2" checked>PTB-XL · VM 2</label>
+      <label class="check"><input type="checkbox" name="client" value="vm3" checked>Chapman-Shaoxing · VM 3</label>
+      <label class="check"><input type="checkbox" name="client" value="vm4" checked>G12EC · VM 4</label>
+    </fieldset>
+  </form>
+  <div class="sheet__foot"><button type="submit" form="runForm" class="btn btn--primary grow" id="btnStart"><svg class="icon"><use href="#i-play"/></svg>Mulai</button><button type="button" class="btn" id="btnReset">Reset</button></div>
+</aside>
+
+<!-- ============ LOG ============ -->
+<section class="logbar" id="logbar" aria-label="Log">
+  <div class="logbar__head" id="logHead" role="button" tabindex="0" aria-expanded="false"><svg class="icon"><use href="#i-terminal"/></svg><span class="label">Log</span><span class="muted small">Server dan client</span></div>
+  <div class="logbar__body">
+    <div class="logbar__tabs"><div class="tabs" role="tablist" id="logTabs" aria-label="Sumber log">
+      <button type="button" class="tab" role="tab" data-src="server" aria-selected="true">Server</button>
+      <button type="button" class="tab" role="tab" data-src="vm2" aria-selected="false">PTB-XL</button>
+      <button type="button" class="tab" role="tab" data-src="vm3" aria-selected="false">Chapman-Shaoxing</button>
+      <button type="button" class="tab" role="tab" data-src="vm4" aria-selected="false">G12EC</button>
+    </div></div>
+    <pre class="log" id="logPre">Menunggu sesi training dimulai...</pre>
+  </div>
+</section>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="/static/js/ds.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,204 @@
+/* ECG-FL Orchestrator — generated from tokens.json */
+:root, [data-theme="light"] {
+  --paper: #f3efe4; /* Latar halaman. Selalu di belakang panel, tidak pernah di dalam panel. */
+  --sheet: #fffdf6; /* Permukaan panel, kartu, tooltip, dan input. Semua teks diuji di atas warna ini. */
+  --sheet-hover: #fff8d6; /* Baris tabel atau kartu yang sedang disorot kursor. */
+  --subtle: #ece6d2; /* Garis bantu grafik, latar header tabel, status idle. Tidak dipakai sebagai warna teks. */
+  --ink: #111111; /* Teks utama, semua garis tepi 2-3px, sumbu grafik. Kontras 18,5:1 (terang) dan 15:1 (gelap) di atas sheet. */
+  --ink-2: #2b2b2b; /* Teks isi sekunder, misalnya deskripsi di bawah judul panel. */
+  --ink-muted: #555048; /* Keterangan, satuan, label sumbu. Kontras 7,9:1 (terang) dan 6,4:1 (gelap) di atas sheet. Batas paling pucat untuk teks. */
+  --on-fill: #111111; /* Teks di atas blok warna mencolok (kuning, hijau, merah muda, oranye, lilac). Tetap hitam di kedua tema. */
+  --shadow-ink: #111111; /* Warna bayangan keras. Hitam di tema terang, kuning di tema gelap agar bayangan tetap terlihat. */
+  --primary: #2f5bff; /* Satu aksi utama per tampilan (tombol Mulai run), tautan, fokus data terpilih. Teks di atasnya memakai on-primary. */
+  --primary-press: #1f43d6; /* Tombol utama saat ditekan atau disorot. */
+  --primary-tint: #d9e1ff; /* Latar pilihan aktif (tab aktif, chip terpilih). Teks di atasnya memakai ink. */
+  --on-primary: #fffdf6; /* Teks di atas primary. Kontras 5,1:1 (terang) dan 6,1:1 (gelap). Jangan pakai ink di atas primary terang: hanya 3,65:1. */
+  --pop-yellow: #ffe500; /* Sorotan: round yang sedang berjalan, nilai terbaik, status berjalan. Hanya sebagai blok dengan teks on-fill, tidak pernah sebagai warna teks atau garis tipis (1,3:1 di atas sheet). */
+  --pop-pink: #ff4d94; /* Aksen dekoratif dan isian FedBB. Teks on-fill di atasnya 6,1:1. */
+  --pop-green: #00e07a; /* Isian status selesai atau online. Teks on-fill di atasnya 10,7:1. */
+  --pop-lilac: #b79cff; /* Isian SCAFFOLD dan blok sampul. */
+  --pop-orange: #ff7a00; /* Isian FedProx dan blok sampul. */
+  --status-run: var(--pop-yellow); /* Lencana dan titik status: sedang melatih atau mengevaluasi. */
+  --status-ok: var(--pop-green); /* Lencana status: selesai, client online. */
+  --status-fail: #ff3b30; /* Lencana status: gagal atau terputus. Teks on-fill di atasnya 5,3:1. */
+  --status-idle: var(--subtle); /* Lencana status: standby, belum dijalankan. */
+  --delta-up: #007a33; /* Teks selisih positif terhadap FedAvg (misalnya +0,062). Kontras 5,4:1 dan 8,8:1. Selalu disertai tanda + agar tidak bergantung warna. */
+  --delta-down: #b3261e; /* Teks selisih negatif terhadap FedAvg. Kontras 6,4:1 dan 6,2:1. Selalu disertai tanda minus. */
+  --method-fedavg: #111111; /* FedAvg, garis acuan. Garis dan isian sama dengan ink: baseline tampil netral. FedAvg-SGD memakai warna ini dengan garis putus-putus. */
+  --method-fedprox-fill: var(--pop-orange); /* Isian batang FedProx, selalu dengan tepi ink 2px. Jangan dipakai sebagai garis di tema terang (2,6:1). */
+  --method-fedprox-line: #c25e00; /* Garis dan teks label FedProx. Kontras 4,2:1 (terang) dan 7,3:1 (gelap). */
+  --method-scaffold-fill: var(--pop-lilac); /* Isian batang SCAFFOLD, dengan tepi ink 2px. */
+  --method-scaffold-line: #6b4ee6; /* Garis dan label SCAFFOLD. Kontras 5,4:1 dan 7,5:1. */
+  --method-fedbn-fill: #2f5bff; /* Isian batang FedBN, dengan tepi ink 2px. */
+  --method-fedbn-line: #2f5bff; /* Garis dan label FedBN. Kontras 5,1:1 dan 5,5:1. */
+  --method-fedbb-fill: var(--pop-pink); /* Isian batang FedBB, dengan tepi ink 2px. */
+  --method-fedbb-line: #d6286f; /* Garis dan label FedBB. Kontras 4,7:1 dan 6,6:1. */
+  --method-fedsol-fill: var(--pop-green); /* Isian batang FedSOL, dengan tepi ink 2px. */
+  --method-fedsol-line: #1e7f3a; /* Garis dan label FedSOL. Kontras 5,0:1 dan 8,8:1. */
+  --client-ptbxl: #2f5bff; /* PTB-XL (VM 2) pada grafik per client. Bentuk penanda: lingkaran. */
+  --client-chapman: #c25e00; /* Chapman-Shaoxing (VM 3). Bentuk penanda: persegi. */
+  --client-g12ec: #1e7f3a; /* G12EC (VM 4). Bentuk penanda: segitiga. */
+  --heat-0: #fffdf6; /* Peta panas F1 per kelas: nilai 0. Skala berurutan satu hue (biru), dari heat-0 sampai heat-4. */
+  --heat-1: #d9e1ff; /* Peta panas: nilai rendah (sekitar 0,25). Teks ink di kedua tema. */
+  --heat-2: #9fb2ff; /* Peta panas: nilai sedang (sekitar 0,5). Teks ink di kedua tema (9,3:1 dan 7,4:1). */
+  --heat-3: #5c7fff; /* Peta panas: nilai tinggi (sekitar 0,75). Teks ink di tema terang (5,3:1), on-fill di tema gelap (6,1:1). */
+  --heat-4: #1f43d6; /* Peta panas: nilai mendekati 1. Teks on-primary di tema terang (7,3:1), on-fill di tema gelap. */
+  --shadow-sm: 3px 3px 0 #111111; /* Tombol, chip, input, lencana besar. */
+  --shadow-md: 6px 6px 0 #111111; /* Panel dan kartu. */
+  --shadow-lg: 8px 8px 0 #111111; /* Hanya elemen melayang: tooltip, menu, sheet samping, dialog. */
+  --shadow-none: none; /* Elemen di dalam panel (tabel, grafik, baris), dan tombol saat ditekan. */
+}
+[data-theme="dark"] {
+  --paper: #121110;
+  --sheet: #1d1b18;
+  --sheet-hover: #26231e;
+  --subtle: #2a2722;
+  --ink: #f3efe4;
+  --ink-2: #ddd7c8;
+  --ink-muted: #a39d8e;
+  --on-fill: #111111;
+  --shadow-ink: #ffe500;
+  --primary: #6b8bff;
+  --primary-press: #8aa2ff;
+  --primary-tint: #1f2a55;
+  --on-primary: #111111;
+  --status-run: var(--pop-yellow);
+  --status-ok: var(--pop-green);
+  --status-idle: var(--subtle);
+  --delta-up: #35d46a;
+  --delta-down: #ff6b60;
+  --method-fedavg: #f3efe4;
+  --method-fedprox-fill: var(--pop-orange);
+  --method-fedprox-line: #ff8a2b;
+  --method-scaffold-fill: var(--pop-lilac);
+  --method-scaffold-line: #b79cff;
+  --method-fedbn-line: #6b8bff;
+  --method-fedbb-fill: var(--pop-pink);
+  --method-fedbb-line: #ff6fa8;
+  --method-fedsol-fill: var(--pop-green);
+  --method-fedsol-line: #35d46a;
+  --client-ptbxl: #6b8bff;
+  --client-chapman: #ff8a2b;
+  --client-g12ec: #35d46a;
+  --heat-0: #1d1b18;
+  --heat-1: #1f2a55;
+  --heat-2: #2f4699;
+  --heat-3: #6b8bff;
+  --heat-4: #a9bbff;
+  --shadow-sm: 3px 3px 0 #ffe500;
+  --shadow-md: 6px 6px 0 #ffe500;
+  --shadow-lg: 8px 8px 0 #ff4d94;
+}
+:root {
+  --space-1: 4px; /* Jarak ikon dengan teks, celah di dalam lencana. */
+  --space-2: 8px; /* Celah antar-chip, antar-tombol. */
+  --space-3: 12px; /* Padding lencana dan tombol (horizontal), jarak judul panel ke isinya. */
+  --space-4: 16px; /* Padding panel di layar kecil, celah antar-elemen di dalam panel. */
+  --space-6: 24px; /* Padding panel standar dan jarak antar-panel (gutter grid). */
+  --space-8: 32px; /* Jarak antar-bagian halaman. */
+  --space-12: 48px; /* Jarak header ke konten pertama, ruang lega di hero. */
+  --radius-0: 0; /* Semua elemen: panel, tombol, input, batang grafik. Sudut tajam adalah ciri gaya ini. */
+  --radius-dot: 50%; /* Hanya titik status dan penanda lingkaran di grafik. */
+  --bw-1: 1px; /* Hanya garis bantu grafik dan pemisah baris tabel, warna subtle. */
+  --bw-2: 2px; /* Elemen di dalam panel: tombol, chip, input, sumbu grafik, tepi batang. */
+  --bw-3: 3px; /* Tepi panel, kartu, dan elemen melayang. */
+  --dur-press: 80ms; /* Tombol ditekan (geser ke arah bayangan). */
+  --dur-fast: 140ms; /* Hover, fokus, ganti tab. */
+  --dur-base: 240ms; /* Panel atau sheet masuk, tooltip, toast. */
+  --dur-data: 400ms; /* Grafik memperbarui data (titik round baru masuk). */
+  --dur-draw: 800ms; /* Grafik digambar pertama kali saat halaman dibuka. Sekali saja. */
+  --dur-loop: 1600ms; /* Satu siklus animasi berulang: denyut status berjalan, aliran data di topologi. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* Semua yang masuk atau berubah karena data. */
+  --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1); /* Tombol kembali setelah ditekan, chip dipilih: sedikit memantul. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* Elemen yang keluar (toast hilang, sheet ditutup). */
+  --font-sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Space Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --text-display: 700 40px/44px var(--font-sans); /* Satu per halaman: status utama di hero. */
+  --text-h1: 700 28px/32px var(--font-sans); /* Judul aplikasi di header. */
+  --text-h2: 700 20px/26px var(--font-sans); /* Judul bagian halaman. */
+  --text-h3: 700 16px/22px var(--font-sans); /* Judul panel. Berupa temuan atau pertanyaan, bukan nama komponen. */
+  --text-body: 400 14px/20px var(--font-sans); /* Teks isi, deskripsi panel (maksimal satu baris). */
+  --text-body-strong: 500 14px/20px var(--font-sans); /* Penekanan di dalam kalimat, nama metode di tabel. */
+  --text-small: 500 12px/16px var(--font-sans); /* Keterangan dan catatan kaki. Ukuran terkecil yang diizinkan. */
+  --text-label: 700 12px/16px var(--font-sans); /* Label huruf kapital: lencana, header kolom, tombol. Ditulis kapital lewat CSS text-transform. */
+  --text-num-xl: 700 32px/36px var(--font-mono); /* Angka utama pada kotak KPI. */
+  --text-num: 400 14px/20px var(--font-mono); /* Angka di tabel dan tooltip. Rata kanan. */
+  --text-num-sm: 400 12px/16px var(--font-mono); /* Label sumbu grafik, log client, cap waktu. */
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.h1 {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.h2 {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.h3 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-strong {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.num-xl {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.num-sm {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
