@@ -102,6 +102,7 @@ class RunRecorder:
                 "train_loss": clean(c.get("train_loss")),
                 "train_duration": clean(c.get("duration")),
                 "upload_mib": clean(c.get("upload_mib")),
+                "bf16_active": c.get("bf16_active"),
             })
         rd["train_loss"] = _weighted_mean(
             [clean(c.get("train_loss")) for c in clients], [c.get("num_examples", 0) for c in clients])

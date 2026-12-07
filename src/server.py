@@ -147,6 +147,7 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
                 "num_examples": fit_res.num_examples,
                 "train_loss": m.get("loss"),
                 "duration": m.get("round_duration"),
+                "bf16_active": m.get("bf16_active"),
                 "upload_mib": up_bytes / 2**20,   # client -> server (1 MiB = 1.048.576 byte)
             })
         recorder.record_fit(server_round, clients, num_failures=len(failures))
@@ -254,9 +255,11 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "data_split_seed": int(os.environ.get("DATA_SPLIT_SEED", 42)),
         "optimizer": optimizer_used,
         "model": "resnet1d",
+        "num_classes": NUM_CLASSES,
+        "label_schema": __import__("src.preprocessing.dataset", fromlist=["LABEL_SCHEMA"]).LABEL_SCHEMA,
     }
     if os.environ.get("USE_BF16", "0") == "1":
-        config["bf16"] = True   # dicatat agar hasil bisa ditelusuri; client tetap fp32 jika CPU tak mendukung
+        config["bf16_requested"] = True   # yang benar-benar aktif dicatat per client (bf16_active) tiap round
     if int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0) > 0:
         config["smoke"] = True
         config["smoke_max_batches"] = int(os.environ["SMOKE_MAX_BATCHES"])

@@ -138,6 +138,8 @@ def build_analysis():
         cfg = r.get("config", {})
         if cfg.get("smoke"):
             continue   # run uji alur tidak masuk analisis
+        if cfg.get("label_schema") != "cinc2020-24":
+            continue   # skema label lama tidak dibandingkan dengan yang baru
         strat = r["strategy"]
         label = strat + ("-sgd" if cfg.get("optimizer") == "sgd" and strat != "scaffold" else "")
         if strat == "fedbb" and not cfg.get("use_pnb", True):
@@ -349,31 +351,14 @@ KNOWN_CLIENTS = {
         "ip": "10.34.100.122",
         "dataset": "ptbxl",
         "dataset_label": "PTB-XL (PhysioNet)",
-        "samples": 19532,
+        "samples": None,  # diisi dari heartbeat (jumlah rekaman di file .pt)
         "challenge": "Feature Shift (Variasi Perangkat EKG)",
         "container": "fl-client-ptbxl",
         "mount": "/data/ptbxl",
         "class_profile": {
-            "total_samples": 19532,
             "non_iid_type": "Feature Shift",
             "non_iid_badge": "Feature Shift",
-            "non_iid_desc": "Variasi hardware mesin perekam EKG (Schiller / GE), sampling rate 100/500 Hz, serta variasi noise baseline wander & powerline interference.",
-            "top_classes": [
-                {"code": "NSR", "name": "Normal Sinus Rhythm", "count": 9514, "pct": 48.7},
-                {"code": "STach", "name": "Sinus Tachycardia", "count": 1822, "pct": 9.3},
-                {"code": "SB", "name": "Sinus Bradycardia", "count": 1677, "pct": 8.6},
-                {"code": "AF", "name": "Atrial Fibrillation", "count": 1514, "pct": 7.7},
-                {"code": "IAVB", "name": "1st Degree AV Block", "count": 1298, "pct": 6.6},
-                {"code": "PVC", "name": "Premature Ventricular Contraction", "count": 1142, "pct": 5.8},
-                {"code": "CRBBB", "name": "Complete RBBB", "count": 950, "pct": 4.9},
-                {"code": "PAC", "name": "Premature Atrial Contraction", "count": 782, "pct": 4.0}
-            ],
-            "minority_classes": [ 
-                {"code": "PR", "name": "Paced Rhythm", "count": 65, "pct": 0.3},
-                {"code": "LQRSV", "name": "Low QRS Voltage", "count": 88, "pct": 0.5},
-                {"code": "LPR", "name": "Prolonged PR", "count": 105, "pct": 0.5},
-                {"code": "LAnFB", "name": "Left Anterior Fascicular Block", "count": 142, "pct": 0.7}
-            ]
+            "non_iid_desc": "Variasi hardware mesin perekam EKG (Schiller / GE), sampling rate 100/500 Hz, serta variasi noise baseline wander & powerline interference."
         }
     },
     "vm3": {
@@ -382,31 +367,14 @@ KNOWN_CLIENTS = {
         "ip": "10.34.100.123",
         "dataset": "chapman",
         "dataset_label": "Chapman-Ningbo",
-        "samples": 44180,
+        "samples": None,  # diisi dari heartbeat (jumlah rekaman di file .pt)
         "challenge": "Label Skew (Imbalans Aritmia & Ritme)",
         "container": "fl-client-chapman",
         "mount": "/data/chapman",
         "class_profile": {
-            "total_samples": 44180,
             "non_iid_type": "Label Skew (Extreme Imbalance)",
             "non_iid_badge": "Label Skew",
-            "non_iid_desc": "Ketidakseimbangan kelas patologis ekstrem. Prevalensi Atrial Fibrilasi 20.2% (2.6x lebih tinggi dari PTB-XL), dengan konsentrasi tinggi pada aritmia supraventrikular.",
-            "top_classes": [
-                {"code": "NSR", "name": "Normal Sinus Rhythm", "count": 18245, "pct": 41.3},
-                {"code": "AF", "name": "Atrial Fibrillation", "count": 8924, "pct": 20.2},
-                {"code": "SB", "name": "Sinus Bradycardia", "count": 6420, "pct": 14.5},
-                {"code": "STach", "name": "Sinus Tachycardia", "count": 4812, "pct": 10.9},
-                {"code": "PVC", "name": "Premature Ventricular Contraction", "count": 3210, "pct": 7.3},
-                {"code": "PAC", "name": "Premature Atrial Contraction", "count": 2150, "pct": 4.9},
-                {"code": "IAVB", "name": "1st Degree AV Block", "count": 1870, "pct": 4.2},
-                {"code": "TInv", "name": "T-Wave Inversion", "count": 1320, "pct": 3.0}
-            ],
-            "minority_classes": [
-                {"code": "AFL", "name": "Atrial Flutter", "count": 115, "pct": 0.3},
-                {"code": "SA", "name": "Sinus Arrest", "count": 140, "pct": 0.3},
-                {"code": "LBBB", "name": "Left Bundle Branch Block", "count": 210, "pct": 0.5},
-                {"code": "CRBBB", "name": "Complete RBBB", "count": 380, "pct": 0.9}
-            ]
+            "non_iid_desc": "Distribusi kelas berbeda jauh dari client lain (lihat grafik distribusi kelas yang dihitung dari data)."
         }
     },
     "vm4": {
@@ -415,34 +383,31 @@ KNOWN_CLIENTS = {
         "ip": "10.34.100.125",
         "dataset": "g12ec",
         "dataset_label": "G12EC (CinC 2020)",
-        "samples": 9355,
+        "samples": None,  # diisi dari heartbeat (jumlah rekaman di file .pt)
         "challenge": "Duration Skew (Durasi Heterogen 10s-30s)",
         "container": "fl-client-g12ec",
         "mount": "/data/g12ec",
         "class_profile": {
-            "total_samples": 9355,
             "non_iid_type": "Duration & Sampling Skew",
             "non_iid_badge": "Duration Skew",
-            "non_iid_desc": "Variasi durasi temporal rekaman EKG antara 10 detik hingga 30 detik dari database multisumber CinC 2020, membutuhkan mekanisme penanganan padding/cropping dinamis.",
-            "top_classes": [
-                {"code": "NSR", "name": "Normal Sinus Rhythm", "count": 3890, "pct": 41.6},
-                {"code": "Brady", "name": "Bradycardia", "count": 1420, "pct": 15.2},
-                {"code": "AF", "name": "Atrial Fibrillation", "count": 1120, "pct": 12.0},
-                {"code": "IAVB", "name": "1st Degree AV Block", "count": 850, "pct": 9.1},
-                {"code": "CRBBB", "name": "Complete RBBB", "count": 640, "pct": 6.8},
-                {"code": "STach", "name": "Sinus Tachycardia", "count": 530, "pct": 5.7},
-                {"code": "PVC", "name": "Premature Ventricular Contraction", "count": 410, "pct": 4.4},
-                {"code": "TAb", "name": "T-Wave Abnormal", "count": 320, "pct": 3.4}
-            ],
-            "minority_classes": [
-                {"code": "LQRSV", "name": "Low QRS Voltage", "count": 18, "pct": 0.2},
-                {"code": "LQT", "name": "Long QT Syndrome", "count": 24, "pct": 0.3},
-                {"code": "NSIVCB", "name": "Nonspecific Intraventricular", "count": 35, "pct": 0.4},
-                {"code": "PR", "name": "Paced Rhythm", "count": 42, "pct": 0.4}
-            ]
+            "non_iid_desc": "Durasi rekaman tidak seragam; rekaman dipotong di tengah atau di-padding nol ke 10 detik setelah normalisasi."
         }
     },
 }
+
+def _class_profile(info, hb):
+    """Profil kelas dari heartbeat client (dihitung dari file .pt). Tanpa heartbeat -> None (tidak ada angka karangan)."""
+    counts = (hb or {}).get("class_counts")
+    n = (hb or {}).get("n_records")
+    if not counts or not n:
+        return None
+    from src.preprocessing.dataset import CLASS_NAMES
+    base = info.get("class_profile", {}) or {}
+    rows = sorted(({"code": c, "name": CLASS_NAMES.get(c, c), "count": int(v), "pct": round(100.0 * v / n, 1)}
+                   for c, v in counts.items() if v), key=lambda r: -r["count"])
+    return {"total_samples": int(n), "non_iid_type": base.get("non_iid_type", ""),
+            "non_iid_desc": base.get("non_iid_desc", ""), "top_classes": rows, "minority_classes": []}
+
 
 class ClientTracker:
     heartbeats = {}  # key -> dict(last_seen=float, status=str, detail=str, ...)
@@ -482,6 +447,8 @@ class ClientTracker:
                 "learning_rate": data.get("learning_rate", pm.config.get("learning_rate", 0.001)),
                 "measured_duration": data.get("measured_duration", 0),
                 "elapsed_in_round": data.get("elapsed_in_round", 0),
+                "class_counts": data.get("class_counts"),
+                "n_records": data.get("n_records"),
                 "ram_percent": data.get("ram_percent"),
                 "ram_gb": data.get("ram_gb"),
                 "ram_total_gb": data.get("ram_total_gb"),
@@ -563,11 +530,11 @@ class ClientTracker:
                 "ip": ip,
                 "dataset": info["dataset"],
                 "dataset_label": info.get("dataset_label", info["name"]),
-                "samples": info.get("samples", 0),
+                "samples": (hb.get("n_records") if hb else None) or info.get("samples"),
                 "challenge": info.get("challenge", ""),
                 "container": info.get("container", ""),
                 "mount": info.get("mount", ""),
-                "class_profile": info.get("class_profile", {}),
+                "class_profile": _class_profile(info, hb),
                 "ram_percent": round(float(ram_pct), 1) if ram_pct is not None else None,
                 "ram_gb": ram_gb_val,
                 "ram_total_gb": ram_total,
@@ -865,7 +832,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                     "network_cidr": "10.34.100.0/24",
                     "protocol": "Flower gRPC (Port 8081) + Web UI HTTP (Port 8501)",
                     "total_nodes": 4,
-                    "total_samples": 73067,
+                    "total_samples": (sum(hb.get("n_records") or 0 for hb in ClientTracker.heartbeats.values()) or None),
                     "orchestration": "100% Berbasis Docker (Ansible Automation)",
                     "privacy_mode": "Cross-Silo Zero Data Leakage (Hanya Bobot & Metrik)"
                 },

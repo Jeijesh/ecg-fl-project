@@ -151,6 +151,8 @@ class HeartbeatThread(threading.Thread):
                     "learning_rate": getattr(self.client, "current_lr", getattr(self.client, "lr", 0.001)),
                     "measured_duration": getattr(self.client, "last_round_duration", 0),
                     "elapsed_in_round": round(time.time() - getattr(self.client, "current_round_start_time", time.time()), 1) if getattr(self.client, "current_status", "") == "training" else 0,
+                    "class_counts": getattr(self.client, "class_counts", None),
+                    "n_records": getattr(self.client, "n_records", None),
                     "logs": "".join(recent_logs)
                 }
                 data = json.dumps(payload).encode("utf-8")
@@ -280,6 +282,11 @@ class ECGFlowerClient(fl.client.NumPyClient):
         # Hitung skor keseimbangan kelas lokal untuk CBR (FedBB Subbab 2.4.2)
         counts = self.train_set.labels.sum(dim=0)
         self.balance_score = float(1.0 / (1.0 + counts.std() / (counts.mean() + 1e-8)))
+        # Distribusi kelas NYATA dari file .pt (dikirim ke dasbor lewat heartbeat)
+        from src.preprocessing.dataset import DIAGNOSTIC_CLASSES
+        tot = real_dataset.labels.sum(dim=0).int().tolist()
+        self.class_counts = {c: int(n) for c, n in zip(DIAGNOSTIC_CLASSES, tot)}
+        self.n_records = int(len(real_dataset.labels))
         print(f"⚖️ Skor keseimbangan kelas ({self.dataset_name}): {self.balance_score:.4f}", flush=True)
 
         self.train_loader = FastTensorLoader(self.train_set, batch_size=self.batch_size, shuffle=True, drop_last=True)
@@ -513,7 +520,8 @@ class ECGFlowerClient(fl.client.NumPyClient):
             "dataset": self.dataset_name,
             "strategy": self.strategy,
             "balance_score": float(getattr(self, "balance_score", 1.0)),
-            "round_duration": float(round_duration)
+            "round_duration": float(round_duration),
+            "bf16_active": int(bool(getattr(self, "use_bf16", False))),
         }
         return self.get_parameters(config={}), num_examples, metrics
 

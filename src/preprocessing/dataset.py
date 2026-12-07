@@ -23,16 +23,31 @@ DIAGNOSTIC_CLASSES = [
     "SA", "SB", "NSR", "STach", "TAb", "TInv"
 ]
 NUM_CLASSES = len(DIAGNOSTIC_CLASSES)
+# Versi skema label; ditulis ke file .pt dan config run agar hasil dengan pemetaan lama tidak tercampur.
+LABEL_SCHEMA = "cinc2020-24"
+
+CLASS_NAMES = {
+    "IAVB": "1st degree AV block", "AF": "Atrial fibrillation", "AFL": "Atrial flutter",
+    "Brady": "Bradycardia", "CRBBB": "Right bundle branch block (complete + RBBB)",
+    "IRBBB": "Incomplete RBBB", "LAnFB": "Left anterior fascicular block",
+    "LAD": "Left axis deviation", "LBBB": "Left bundle branch block", "LQRSV": "Low QRS voltages",
+    "NSIVCB": "Nonspecific intraventricular conduction disorder", "PR": "Pacing rhythm",
+    "PAC": "Premature atrial contraction (+ SVPB)", "PVC": "Premature ventricular contraction (+ VPB)",
+    "LPR": "Prolonged PR interval", "LQT": "Prolonged QT interval", "QAb": "Q wave abnormal",
+    "RAD": "Right axis deviation", "SA": "Sinus arrhythmia", "SB": "Sinus bradycardia",
+    "NSR": "Sinus rhythm", "STach": "Sinus tachycardia", "TAb": "T wave abnormal",
+    "TInv": "T wave inversion",
+}
 
 # SNOMED-CT code -> kelas (standar PhysioNet/CinC 2020; dipakai Chapman & G12EC pada baris '#Dx:')
 SNOMED_TO_CLASS = {
     "270492004": "IAVB", "164889003": "AF", "164890007": "AFL", "426627000": "Brady",
-    "713427006": "CRBBB", "713426002": "IRBBB", "445211001": "LAnFB", "39732003": "LAD",
+    "713427006": "CRBBB", "713426002": "IRBBB", "445118002": "LAnFB", "39732003": "LAD",
     "164909002": "LBBB", "251146004": "LQRSV", "698252002": "NSIVCB", "10370003": "PR",
     "284470004": "PAC", "427172004": "PVC", "164947007": "LPR", "111975006": "LQT",
     "164917005": "QAb", "47665007": "RAD", "59118001": "CRBBB", "427393009": "SA",
     "426177001": "SB", "426783006": "NSR", "427084000": "STach", "63593006": "PAC",
-    "164934002": "TAb", "59931005": "TInv", "164884008": "PVC",
+    "164934002": "TAb", "59931005": "TInv", "17338001": "PVC",
 }
 
 # PTB-XL SCP code -> kelas (pemetaan aproksimasi untuk kode yang punya padanan)
@@ -40,9 +55,12 @@ SCP_TO_CLASS = {
     "NORM": "NSR", "AFIB": "AF", "AFLT": "AFL", "SBRAD": "SB", "STACH": "STach",
     "SARRH": "SA", "CRBBB": "CRBBB", "IRBBB": "IRBBB", "CLBBB": "LBBB", "ILBBB": "LBBB",
     "LAFB": "LAnFB", "1AVB": "IAVB", "PVC": "PVC", "PAC": "PAC", "LNGQT": "LQT",
-    "INVT": "TInv", "ABQRS": "QAb", "NDT": "TAb", "NST_": "TAb", "LOWT": "TAb",
-    "IVCD": "NSIVCB",
+    "INVT": "TInv", "QWAVE": "QAb", "NDT": "TAb", "NST_": "TAb", "LOWT": "TAb",
+    "IVCD": "NSIVCB", "LVOLT": "LQRSV", "PACE": "PR", "LPR": "LPR",
 }
+# ABQRS (abnormal QRS) sengaja tidak dipetakan: bukan "Q wave abnormal" (QAb).
+# Deviasi sumbu jantung PTB-XL ada di kolom heart_axis, bukan di scp_codes.
+AXIS_TO_CLASS = {"LAD": "LAD", "ALAD": "LAD", "RAD": "RAD", "ARAD": "RAD"}
 
 
 def parse_dx_labels(comments, classes=None):
@@ -87,6 +105,9 @@ def build_ptbxl_label_map(ptbxl_dir):
             cls = SCP_TO_CLASS.get(code)
             if cls:
                 vec[idx[cls]] = 1.0
+        axis = row.get("heart_axis") if "heart_axis" in df.columns else None
+        if isinstance(axis, str) and axis.strip() in AXIS_TO_CLASS:
+            vec[idx[AXIS_TO_CLASS[axis.strip()]]] = 1.0
         for col in ("filename_hr", "filename_lr"):
             if col in df.columns and isinstance(row[col], str):
                 mapping[os.path.normpath(os.path.join(base, row[col]))] = vec
@@ -151,6 +172,11 @@ class ECGDataset(Dataset):
             data = torch.load(self.preprocessed_file, weights_only=False)
             self.signals = data["signals"]
             self.labels = data["labels"]
+            if data.get("label_schema") != LABEL_SCHEMA:
+                raise ValueError(
+                    f"File {self.dataset_name}_preprocessed.pt memakai skema label "
+                    f"'{data.get('label_schema')}', kode ini '{LABEL_SCHEMA}'. Jalankan ulang preprocess_data.py.")
+            self.class_counts = data.get("class_counts")
             if self.labels.shape[1] != len(DIAGNOSTIC_CLASSES):
                 raise ValueError(
                     f"File {self.dataset_name}_preprocessed.pt punya {self.labels.shape[1]} kelas, "

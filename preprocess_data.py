@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.preprocessing.filter import ECGPreprocessor
 from src.preprocessing.dataset import (
-    DIAGNOSTIC_CLASSES, parse_dx_labels, build_ptbxl_label_map, build_ptbxl_patient_map,
+    DIAGNOSTIC_CLASSES, LABEL_SCHEMA, parse_dx_labels, build_ptbxl_label_map, build_ptbxl_patient_map,
 )
 
 DATASETS = {
@@ -246,6 +246,8 @@ def preprocess_dataset(dataset_name: str, data_dir: str, output_file: str, num_w
         "signals": signals_tensor,
         "labels": labels_tensor,
         "classes": DIAGNOSTIC_CLASSES,
+        "label_schema": LABEL_SCHEMA,
+        "class_counts": {c: int(labels_tensor[:, i].sum()) for i, c in enumerate(DIAGNOSTIC_CLASSES)},
         "record_ids": record_ids,
         "patient_ids": patient_ids,
         "created_at": time.time(),

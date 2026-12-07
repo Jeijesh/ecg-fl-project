@@ -20,6 +20,8 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
     cfg = m.get("config", {})
     if cfg.get("smoke"):
         continue   # run uji alur, bukan hasil eksperimen
+    if cfg.get("label_schema") != "cinc2020-24":
+        continue   # run dengan skema label lama (27 kelas / pemetaan lama) tidak dibandingkan
     rounds = [r for r in m["rounds"]
               if r.get("global", {}).get("f1_macro") is not None
               and r["global"].get("test_f1_macro") is not None]

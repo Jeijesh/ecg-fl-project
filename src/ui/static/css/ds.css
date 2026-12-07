@@ -204,7 +204,7 @@
   .about-card:nth-child(2) { background: var(--pop-pink); color: var(--on-fill); }
   .about-card:nth-child(3) { background: var(--pop-green); color: var(--on-fill); }
   .flow { width: 100%; height: auto; display: block; }
-  .flow text { font-family: var(--font-sans); fill: var(--ink); font-size: 13px; }
+  .flow text { font-family: var(--font-sans); fill: var(--ink); font-size: 12px; }
   .flow .t-muted { fill: var(--ink-muted); font-size: 12px; }
   .flow .t-b { font-weight: 700; font-size: 14px; }
   .flow .box { fill: var(--sheet); stroke: var(--ink); stroke-width: 3; }
