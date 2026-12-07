@@ -22,7 +22,7 @@ import numpy as np
 import torch
 from flwr.common import ndarrays_to_parameters, parameters_to_ndarrays
 
-from src.models.resnet1d import ResNet1D, NUM_CLASSES, get_model_parameters
+from src.models.resnet1d import ResNet1D, NUM_CLASSES, DEFAULT_BASE_FILTERS, get_model_parameters
 from src.strategies.registry import build_strategy, strategy_names, is_registered
 from src.results_store import RunRecorder
 
@@ -99,6 +99,7 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
             "batch_size": batch_size,
             "lr": lr,
             "seed": int(os.environ.get("SEED", 42)),
+            "base_filters": int(os.environ.get("MODEL_WIDTH", DEFAULT_BASE_FILTERS)),
             "optimizer": os.environ.get("LOCAL_OPTIMIZER", "adam").lower(),   # "adam" atau "sgd"
         }
         if os.environ.get("USE_BF16", "0") == "1":
@@ -234,7 +235,8 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES)
+    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES,
+                     base_filters=int(os.environ.get("MODEL_WIDTH", DEFAULT_BASE_FILTERS)))
     exclude_bn = (strategy_name.lower() == "fedbn")
     state_dict = get_model_parameters(model, exclude_bn=exclude_bn)
     state_keys = list(state_dict.keys())
@@ -255,6 +257,7 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "data_split_seed": int(os.environ.get("DATA_SPLIT_SEED", 42)),
         "optimizer": optimizer_used,
         "model": "resnet1d",
+        "base_filters": int(os.environ.get("MODEL_WIDTH", DEFAULT_BASE_FILTERS)),
         "num_classes": NUM_CLASSES,
         "label_schema": __import__("src.preprocessing.dataset", fromlist=["LABEL_SCHEMA"]).LABEL_SCHEMA,
     }

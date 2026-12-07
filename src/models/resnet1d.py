@@ -9,6 +9,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+DEFAULT_BASE_FILTERS = 64  # lebar ResNet1D; bisa diubah lewat MODEL_WIDTH (64/48/32/24/16)
 NUM_CLASSES = 24  # harus sama dengan len(DIAGNOSTIC_CLASSES) di src/preprocessing/dataset.py
 
 
@@ -55,7 +56,7 @@ class ResidualBlock1D(nn.Module):
 
 
 class ResNet1D(nn.Module):
-    def __init__(self, in_channels=12, num_classes=NUM_CLASSES, base_filters=64):
+    def __init__(self, in_channels=12, num_classes=NUM_CLASSES, base_filters=DEFAULT_BASE_FILTERS):
         super().__init__()
         self.in_channels = in_channels
         self.num_classes = num_classes

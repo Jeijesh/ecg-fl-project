@@ -146,6 +146,9 @@ def build_analysis():
             label = "fedbb-cbr-saja"
         elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
             label = "fedbb-pnb-saja"
+        width = int(cfg.get("base_filters", 64))
+        if width != 64:
+            label += f"-w{width}"   # lebar model lain dianalisis terpisah
         best = max(rds, key=lambda rd: rd["global"].get("f1_macro") or -1.0)
         durs = [rd["duration"] for rd in rds if rd.get("duration") is not None]
         ups = [rd.get("upload_mib_total") for rd in _finished_rounds(r)]
@@ -567,6 +570,7 @@ class ProcessManager:
         "learning_rate": 0.001,
         "batch_size": 128,
         "model_arch": "resnet1d",
+        "base_filters": 64,
         "proximal_mu": 0.01,
         "seed": 42,
         "active_clients": ["vm2", "vm3", "vm4"]
@@ -682,6 +686,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             env["FEDSOL_RHO"] = str(pm.config.get("fedsol_rho", 0.05))
             env["FEDBB_USE_PNB"] = "1" if pm.config.get("fedbb_use_pnb", True) in (True, 1, "1", "true") else "0"
             env["LOCAL_OPTIMIZER"] = str(pm.config.get("optimizer", "adam"))
+            env["MODEL_WIDTH"] = str(int(pm.config.get("base_filters", 64)))   # lebar ResNet1D
             env["SEED"] = str(pm.config.get("seed", 42))        # seed model/urutan batch
             env["DATA_SPLIT_SEED"] = "42"                        # split data tetap untuk semua run
 
@@ -810,6 +815,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "mu": q_cfg.get("proximal_mu", 0.01),
                 "seed": q_cfg.get("seed", 42),
                 "optimizer": q_cfg.get("optimizer", "adam"),
+                "base_filters": q_cfg.get("base_filters", 64),
                 "time": time.strftime("%H:%M:%S")
             }
             ProcessManager.experiment_queue.append(item)

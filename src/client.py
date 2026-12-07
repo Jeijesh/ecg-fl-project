@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from src.models.resnet1d import ResNet1D, NUM_CLASSES, is_batchnorm_param
+from src.models.resnet1d import ResNet1D, NUM_CLASSES, DEFAULT_BASE_FILTERS, is_batchnorm_param
 from src.strategies.fedbb import PNBLoss
 from src.strategies.fedsol import FedSOLOptimizer
 
@@ -196,7 +196,8 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.log_history.append(f"🏥 Klien {self.dataset_name.upper()} (ID: {self.client_id}) aktif & siap.")
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES).to(self.device)
+        self.base_filters = DEFAULT_BASE_FILTERS
+        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=self.base_filters).to(self.device)
         self.global_model = copy.deepcopy(self.model)
 
         # Setup Loss function
@@ -226,10 +227,24 @@ class ECGFlowerClient(fl.client.NumPyClient):
         self.current_status = "online"
         self.current_detail = "Online (Standby)"
         # Reset model lokal ke bobot awal yang baru dan bersih
-        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES).to(self.device)
+        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=self.base_filters).to(self.device)
         self.global_model = copy.deepcopy(self.model)
         self.criterion = nn.BCEWithLogitsLoss()
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)
+        if hasattr(self, "fedsol_opt"):
+            delattr(self, "fedsol_opt")
+        self.client_c_dict = None
+        self.server_c = None
+        self.delta_c = None
+
+    def _build_model(self, width: int):
+        """Bangun ulang model dengan lebar baru; semua state yang bergantung pada bentuk bobot ikut di-reset."""
+        print(f"🧱 Lebar ResNet1D: {self.base_filters} -> {width}", flush=True)
+        self.base_filters = width
+        self.model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=width).to(self.device)
+        self.global_model = copy.deepcopy(self.model)
+        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)
+        self._opt_name = None
         if hasattr(self, "fedsol_opt"):
             delattr(self, "fedsol_opt")
         self.client_c_dict = None
@@ -341,6 +356,10 @@ class ECGFlowerClient(fl.client.NumPyClient):
             self.last_round_duration = 0.0
             self.log_history.append(f"=== [MEMULAI SESI BARU: RONDE 1] Strategi: {server_strategy.upper()} ===")
             print(f"\n=== [MEMULAI SESI BARU: RONDE 1] Strategi: {server_strategy.upper()} ===", flush=True)
+
+        width = int(config.get("base_filters", DEFAULT_BASE_FILTERS))
+        if width != self.base_filters:
+            self._build_model(width)
 
         t_round_start = time.time()
         self.current_round_start_time = t_round_start

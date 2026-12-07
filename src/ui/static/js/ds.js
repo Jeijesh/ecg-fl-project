@@ -14,10 +14,10 @@
   /* ---------- nama + warna metode (token) ---------- */
   const NAMES = { fedavg: 'FedAvg', 'fedavg-sgd': 'FedAvg-SGD', fedprox: 'FedProx', scaffold: 'SCAFFOLD', fedbn: 'FedBN', fedbb: 'FedBB', fedsol: 'FedSOL', 'fedbb-pnb-saja': 'FedBB (PNB saja)', 'fedbb-cbr-saja': 'FedBB (CBR saja)' };
   const CURVE_METHODS = ['fedavg', 'fedprox', 'scaffold', 'fedbn', 'fedbb', 'fedsol'];
-  const base = (m) => (m.startsWith('fedavg') ? 'fedavg' : m.startsWith('fedbb') ? 'fedbb' : m);
+  const base = (m) => (m = m.replace(/-w\d+$/, ''), m.startsWith('fedavg') ? 'fedavg' : m.startsWith('fedbb') ? 'fedbb' : m);
   const lineColor = (m) => css(base(m) === 'fedavg' ? '--method-fedavg' : `--method-${base(m)}-line`);
   const fillColor = (m) => css(base(m) === 'fedavg' ? '--method-fedavg' : `--method-${base(m)}-fill`);
-  const nameOf = (m) => NAMES[m] || m;
+  const nameOf = (m) => { const w = /-w(\d+)$/.exec(m); const k = w ? m.slice(0, w.index) : m; return (NAMES[k] || k) + (w ? ` (lebar ${w[1]})` : ''); };
   const CLIENTS = { vm2: { name: 'PTB-XL', ds: 'ptbxl', token: '--client-ptbxl', pt: 'circle' }, vm3: { name: 'Chapman-Shaoxing', ds: 'chapman', token: '--client-chapman', pt: 'rect' }, vm4: { name: 'G12EC', ds: 'g12ec', token: '--client-g12ec', pt: 'triangle' } };
   const CLASSES = ['IAVB', 'AF', 'AFL', 'Brady', 'CRBBB', 'IRBBB', 'LAnFB', 'LAD', 'LBBB', 'LQRSV', 'NSIVCB', 'PR', 'PAC', 'PVC', 'LPR', 'LQT', 'QAb', 'RAD', 'SA', 'SB', 'NSR', 'STach', 'TAb', 'TInv'];
 
@@ -362,7 +362,7 @@
   function syncFields() { const s = $('#fStrategy').value; $$('[data-for]', sheet).forEach((f) => { f.hidden = !(s === f.dataset.for || s === 'all'); }); }
   async function startRun(e) {
     e.preventDefault(); const f = new FormData($('#runForm')); const num = (k) => Number(f.get(k));
-    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), seed: num('seed'), optimizer: f.get('optimizer'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), seed: num('seed'), optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
     try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round`); poll(); }
     catch (err) { toast('Run gagal dimulai', String(err.message || err)); }
   }

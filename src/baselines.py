@@ -14,7 +14,7 @@ import torch
 import torch.nn as nn
 
 from src.metrics import multilabel_metrics
-from src.models.resnet1d import ResNet1D, NUM_CLASSES
+from src.models.resnet1d import ResNet1D, NUM_CLASSES, DEFAULT_BASE_FILTERS
 from src.preprocessing.dataset import DIAGNOSTIC_CLASSES as C
 from src.splits import load_or_create_split
 
@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--split_seed", type=int, default=42)
     ap.add_argument("--epochs", type=int, default=20)
     ap.add_argument("--lr", type=float, default=0.001)
+    ap.add_argument("--base_filters", type=int, default=DEFAULT_BASE_FILTERS)  # lebar ResNet1D (64/48/32/24/16)
     ap.add_argument("--batch_size", type=int, default=128)  # samakan dengan BATCH_SIZE run FL
     ap.add_argument("--data_dir", default="data")
     a = ap.parse_args()
@@ -68,7 +69,7 @@ def main():
     Ytr = torch.cat([parts[c]["train"][1] for c in train_on])
     evals = train_on  # central: ketiga client; local: client itu saja
 
-    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES)
+    model = ResNet1D(in_channels=12, num_classes=NUM_CLASSES, base_filters=a.base_filters)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     crit = nn.BCEWithLogitsLoss()
     best, history = {"val_f1_macro": -1}, []
@@ -98,6 +99,8 @@ def main():
 
     os.makedirs("results/baselines", exist_ok=True)
     tag = a.mode if a.mode == "central" else f"local-{a.client}"
+    if a.base_filters != DEFAULT_BASE_FILTERS:
+        tag += f"-w{a.base_filters}"
     out = f"results/baselines/{tag}-seed{a.seed}.json"
     with open(out, "w") as f:
         json.dump({"args": vars(a), "best": best, "history": history}, f, indent=2)

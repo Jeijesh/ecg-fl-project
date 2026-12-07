@@ -197,6 +197,7 @@
       <label class="field"><span>Batch size</span><input class="input" type="number" name="batch_size" min="8" max="256" step="8" value="128"></label>
       <label class="field"><span>Learning rate</span><input class="input" type="number" name="learning_rate" step="0.0001" min="0" value="0.001"></label>
       <label class="field"><span>Seed</span><input class="input" type="number" name="seed" min="0" max="99999" value="42"></label>
+      <label class="field"><span>Lebar model (base_filters)</span><select class="input" name="base_filters"><option value="64" selected>64 · 3,87 jt parameter</option><option value="48">48 · 2,18 jt</option><option value="32">32 · 0,98 jt</option><option value="24">24 · 0,55 jt</option><option value="16">16 · 0,25 jt</option></select></label>
       <label class="field"><span>Optimizer</span><select class="input" name="optimizer"><option value="adam">Adam</option><option value="sgd">SGD tanpa momentum</option></select></label>
       <label class="field" data-for="fedprox"><span>Mu (FedProx)</span><input class="input" type="number" name="proximal_mu" step="0.001" min="0" value="0.01"></label>
       <label class="field" data-for="fedbb"><span>Alpha (FedBB)</span><input class="input" type="number" name="fedbb_alpha" step="0.1" min="0" max="1" value="0.5"></label>

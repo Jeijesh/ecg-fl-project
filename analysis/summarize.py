@@ -30,11 +30,14 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
         continue
     best = max(rounds, key=lambda r: r["global"]["f1_macro"])   # dipilih dari VALIDASI
     label = m["strategy"] + ("-sgd" if cfg.get("optimizer") == "sgd" and m["strategy"] != "scaffold" else "")
+    width = int(cfg.get("base_filters", 64))
     if m["strategy"] == "fedbb":   # varian ablasi FedBB
         if not cfg.get("use_pnb", True):
             label = "fedbb-cbr-saja"
         elif float(cfg.get("alpha", 0.5)) == 0.0:
             label = "fedbb-pnb-saja"
+    if width != 64:
+        label += f"-w{width}"   # lebar model lain = konfigurasi terpisah, tidak dirata-rata dengan 64
     durs = [r["duration"] for r in rounds if "duration" in r]
     rows.append({
         "method": label, "seed": cfg.get("seed"), "best_round": best["round"],
