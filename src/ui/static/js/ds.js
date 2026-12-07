@@ -80,7 +80,7 @@
     afterDatasetsDraw(chart) {
       const { ctx, chartArea } = chart; const items = [];
       chart.data.datasets.forEach((ds, i) => {
-        if (chart.getDatasetMeta(i).hidden) return;
+        if (!chart.isDatasetVisible(i)) return;
         let k = ds.data.length - 1; while (k >= 0 && ds.data[k] == null) k--;
         if (k < 0) return;
         const pt = chart.getDatasetMeta(i).data[k]; if (!pt) return;
@@ -97,7 +97,7 @@
   const bestLine = {
     id: 'bestLine',
     afterDatasetsDraw(chart, _a, o) {
-      if (!o || o.index == null || o.index < 0) return;
+      if (!o || o.index == null || o.index < 0 || !chart.isDatasetVisible(o.ds)) return;
       const pt = chart.getDatasetMeta(o.ds).data[o.index]; if (!pt) return;
       const { ctx, chartArea } = chart; ctx.save();
       ctx.setLineDash([6, 4]); ctx.strokeStyle = css('--ink-muted'); ctx.lineWidth = 1.5;

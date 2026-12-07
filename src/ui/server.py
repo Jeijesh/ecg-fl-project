@@ -480,7 +480,11 @@ class ClientTracker:
                 "total_batches": data.get("total_batches", 0),
                 "learning_rate": data.get("learning_rate", pm.config.get("learning_rate", 0.001)),
                 "measured_duration": data.get("measured_duration", 0),
-                "elapsed_in_round": data.get("elapsed_in_round", 0)
+                "elapsed_in_round": data.get("elapsed_in_round", 0),
+                "ram_percent": data.get("ram_percent"),
+                "ram_gb": data.get("ram_gb"),
+                "ram_total_gb": data.get("ram_total_gb"),
+                "cpu_percent": data.get("cpu_percent"),
             }
 
     @classmethod
