@@ -278,8 +278,8 @@ function updateNodeExporterUI(data) {
   }
   if (srvTiming) {
     srvTiming.textContent = isServerRunning
-      ? `Flower gRPC :8080 • Ronde ${data.current_round || 0}/${data.total_rounds || 50} (${(data.strategy || 'FL').toUpperCase()})`
-      : 'Flower gRPC :8080 • Web UI :8501 • Standby';
+      ? `Flower gRPC :8081 • Ronde ${data.current_round || 0}/${data.total_rounds || 50} (${(data.strategy || 'FL').toUpperCase()})`
+      : 'Flower gRPC :8081 • Web UI :8501 • Standby';
   }
 
   const srvRamPct = srvNode.ram_percent ?? (isServerRunning ? 48.2 : 34.5);

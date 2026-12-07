@@ -34,7 +34,7 @@ Folder `splits/` di-mount ke container client (`SPLIT_DIR=/app/splits`).
 
 ```bash
 docker compose up -d --build dashboard                       # server + dashboard (http://localhost:8501)
-SERVER_ADDRESS=<ip-server>:8080 docker compose --profile clients up -d
+SERVER_ADDRESS=<ip-server>:8081 docker compose --profile clients up -d
 ```
 
 Variabel lingkungan server (diteruskan dasbor): `SEED`, `LOCAL_EPOCHS=1`, `NUM_ROUNDS=20`,

@@ -7,9 +7,9 @@
 #
 # Terdistribusi (VM1 = server, VM2..4 = klien):
 #   VM1:  docker compose up -d --build dashboard
-#   VM2:  SERVER_ADDRESS=10.34.100.114:8080 docker compose --profile clients up -d client-ptbxl
-#   VM3:  SERVER_ADDRESS=10.34.100.114:8080 docker compose --profile clients up -d client-chapman
-#   VM4:  SERVER_ADDRESS=10.34.100.114:8080 docker compose --profile clients up -d client-g12ec
+#   VM2:  SERVER_ADDRESS=10.34.100.114:8081 docker compose --profile clients up -d client-ptbxl
+#   VM3:  SERVER_ADDRESS=10.34.100.114:8081 docker compose --profile clients up -d client-chapman
+#   VM4:  SERVER_ADDRESS=10.34.100.114:8081 docker compose --profile clients up -d client-g12ec
 #
 # Data (sekali saja, per dataset):
 #   docker compose --profile tools run --rm download   --dataset ptbxl
@@ -33,7 +33,7 @@ x-client: &client
     - ./src:/app/src
     - ./splits:/app/splits   # file split per pasien (dibaca/ditulis)
   environment: &client-env
-    SERVER_ADDRESS: ${SERVER_ADDRESS:-dashboard:8080}
+    SERVER_ADDRESS: ${SERVER_ADDRESS:-dashboard:8080}   # antar-container: port internal 8080
     STRATEGY: auto
     BATCH_SIZE: ${BATCH_SIZE:-128}
     LOCAL_EPOCHS: ${LOCAL_EPOCHS:-1}
@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
     ports:
       - "8501:8501"   # Web UI
-      - "8080:8080"   # Flower gRPC (klien terhubung ke sini)
+      - "8081:8080"   # Flower gRPC: host 8081 -> container 8080 (8080 host dipakai proyek lain)
     volumes:
       - ./results:/app/results     # hasil permanen (append-only)
       - ./logs:/app/logs

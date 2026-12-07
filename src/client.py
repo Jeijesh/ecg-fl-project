@@ -542,7 +542,7 @@ def main():
     set_seed(int(os.environ.get("SEED", 42)))
 
     parser = argparse.ArgumentParser(description="Flower ECG FL Client")
-    parser.add_argument("--server", type=str, default=os.environ.get("SERVER_ADDRESS", "10.34.100.114:8080"))
+    parser.add_argument("--server", type=str, default=os.environ.get("SERVER_ADDRESS", "10.34.100.114:8081"))
     parser.add_argument("--client_id", type=str, default=os.environ.get("CLIENT_ID", "1"))
     parser.add_argument("--dataset", type=str, default=os.environ.get("DATASET_NAME", "ptbxl"))
     parser.add_argument("--strategy", type=str, default=os.environ.get("STRATEGY", "auto"), help="Strategi FL (otomatis dikontrol oleh server jika 'auto')")

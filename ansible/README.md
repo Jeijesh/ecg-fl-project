@@ -9,7 +9,7 @@ Semua dependensi Python, PyTorch, dan Flower Server terisolasi di dalam Docker c
 
 | Node / Host | IP Address | Container Docker | Volume Mount & Fungsi |
 | :--- | :--- | :--- | :--- |
-| **VM 1 (Server)** | `10.34.100.114` | `fl-dashboard` (Port 8501 & 8080) | Mount: `results/`, `logs/`<br>Orkestrasi Flower Server & Web UI |
+| **VM 1 (Server)** | `10.34.100.114` | `fl-dashboard` (Port 8501 & 8081) | Mount: `results/`, `logs/`<br>Orkestrasi Flower Server & Web UI |
 | **VM 2 (Client 1)** | `10.34.100.122` | `fl-client-ptbxl` | Mount: `/data/ptbxl`<br>19,532 sampel (Feature Shift) |
 | **VM 3 (Client 2)** | `10.34.100.123` | `fl-client-chapman` | Mount: `/data/chapman`<br>44,180 sampel (Label Skew) |
 | **VM 4 (Client 3)** | `10.34.100.125` | `fl-client-g12ec` | Mount: `/data/g12ec`<br>9,355 sampel (Duration Skew) |

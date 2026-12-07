@@ -13,7 +13,7 @@ logs_dir_remote: "{{ project_root_remote }}/logs"
 
 # FL Network Settings
 fl_server_ip: "10.34.100.114"
-fl_server_port: 8080
+fl_server_port: 8081 # port host Flower gRPC (8080 dipakai proyek lain di VM yang sama)
 fl_dashboard_port: 8501
 server_address: "{{ fl_server_ip }}:{{ fl_server_port }}"
 

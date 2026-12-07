@@ -329,7 +329,7 @@ SERVER_INFO = {
     "name": "VM 1 — Server (Flower Orchestrator)",
     "ip": "10.34.100.114",
     "role": "Orchestrator & Parameter Aggregator",
-    "grpc_port": 8080,
+    "grpc_port": 8081,
     "dashboard_port": 8501,
     "container": "fl-dashboard",
     "mounts": ["results/", "logs/"],
@@ -863,7 +863,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             topology_payload = {
                 "cluster": {
                     "network_cidr": "10.34.100.0/24",
-                    "protocol": "Flower gRPC (Port 8080) + Web UI HTTP (Port 8501)",
+                    "protocol": "Flower gRPC (Port 8081) + Web UI HTTP (Port 8501)",
                     "total_nodes": 4,
                     "total_samples": 73067,
                     "orchestration": "100% Berbasis Docker (Ansible Automation)",
