@@ -1891,3 +1891,5 @@ body.theme-light .theme-icon-sun { display: inline-block; }
 .heatmap .hm-c.na { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border-color) 4px 5px); color: var(--text-muted); }
 .hm-scale { display: flex; align-items: center; gap: 0.5rem; font-size: 0.65rem; color: var(--text-muted); margin-top: 0.6rem; }
 .hm-scale .bar { width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--heat-lo), rgb(var(--heat-hi))); }
+
+[hidden] { display: none !important; }

@@ -11,7 +11,7 @@
   const baseOf = (k) => k.startsWith('fedavg') ? 'fedavg' : (k.startsWith('fedbb') ? 'fedbb' : k);
   const colorOf = (k) => css(SLOT[baseOf(k)] || '--text-muted');
   // varian (SGD / ablasi) memakai warna metode induk dengan transparansi agar tetap terbaca sebagai keluarga
-  const fillOf = (k) => (k === baseOf(k) ? colorOf(k) : colorOf(k) + '88');
+  const fillOf = (k) => (k === baseOf(k) ? colorOf(k) : colorOf(k) + 'aa');
   const nameOf = (k) => NAMES[k] || k;
   const fmt = (v, d = 4) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
 
@@ -21,18 +21,18 @@
 
   function tooltipBase() {
     return {
-      backgroundColor: css('--bg-card'), titleColor: css('--text-main'), bodyColor: css('--text-sub'),
-      borderColor: css('--border-dark'), borderWidth: 1, padding: 10, cornerRadius: 6, boxPadding: 4,
+      backgroundColor: css('--sheet'), titleColor: css('--ink'), bodyColor: css('--ink'),
+      borderColor: css('--ink'), borderWidth: 3, padding: 12, cornerRadius: 0, boxPadding: 4,
       usePointStyle: true,
-      bodyFont: { family: "'JetBrains Mono', monospace", size: 11 },
-      titleFont: { family: "'Inter', sans-serif", weight: '700' }
+      bodyFont: { family: "'Space Mono', monospace", size: 11 },
+      titleFont: { family: "'Space Grotesk', sans-serif", weight: '700', size: 13 }
     };
   }
   function axisBase(title) {
-    const grid = document.documentElement.getAttribute('data-theme') === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
+    const grid = document.documentElement.getAttribute('data-theme') === 'light' ? 'rgba(17,17,17,0.12)' : 'rgba(243,239,228,0.14)';
     return {
-      title: title ? { display: true, text: title, color: css('--text-sub'), font: { size: 11, weight: '600' } } : { display: false },
-      ticks: { color: css('--text-sub'), font: { size: 10 } },
+      title: title ? { display: true, text: title, color: css('--ink'), font: { size: 11, weight: '700' } } : { display: false },
+      ticks: { color: css('--ink'), font: { size: 10, family: "'Space Mono', monospace" } },
       grid: { color: grid }, border: { display: false }
     };
   }
@@ -52,15 +52,15 @@
         const cx = bar.x, w = 6;
         if (it.sd != null) {
           const y1 = y.getPixelForValue(it.mean - it.sd), y2 = y.getPixelForValue(it.mean + it.sd);
-          ctx.strokeStyle = css('--text-main'); ctx.lineWidth = 1.5;
+          ctx.strokeStyle = css('--ink'); ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.moveTo(cx, y1); ctx.lineTo(cx, y2);
           ctx.moveTo(cx - w, y1); ctx.lineTo(cx + w, y1); ctx.moveTo(cx - w, y2); ctx.lineTo(cx + w, y2); ctx.stroke();
         }
         (it.seeds || []).forEach((v) => {
           if (v == null) return;
           ctx.beginPath(); ctx.arc(cx, y.getPixelForValue(v), 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = css('--bg-card'); ctx.fill();
-          ctx.lineWidth = 1.5; ctx.strokeStyle = css('--text-main'); ctx.stroke();
+          ctx.fillStyle = css('--sheet'); ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = css('--ink'); ctx.stroke();
         });
       });
       ctx.restore();
@@ -81,7 +81,7 @@
         labels: keys.map(nameOf),
         datasets: [{
           label: 'Macro-F1 uji', data: items.map((i) => i.mean),
-          backgroundColor: keys.map(fillOf), borderWidth: 0,
+          backgroundColor: keys.map(fillOf), borderColor: css('--ink'), borderWidth: 2,
           borderRadius: { topLeft: 4, topRight: 4 }, maxBarThickness: 44
         }]
       },
@@ -182,8 +182,8 @@
       data: {
         labels: keys.map(nameOf),
         datasets: [
-          { label: 'Unduh (server → client)', data: down, backgroundColor: css('--s1'), borderWidth: 0, maxBarThickness: 40 },
-          { label: 'Unggah (client → server)', data: up, backgroundColor: css('--s2'), borderWidth: 0, maxBarThickness: 40 }
+          { label: 'Unduh (server → client)', data: down, backgroundColor: css('--s1'), borderColor: css('--ink'), borderWidth: 2, maxBarThickness: 40 },
+          { label: 'Unggah (client → server)', data: up, backgroundColor: css('--s2'), borderColor: css('--ink'), borderWidth: 2, maxBarThickness: 40 }
         ]
       },
       options: {

@@ -8,7 +8,7 @@
 // 1. GLOBAL APPLICATION STATE
 // -------------------------------------------------------------
 const state = {
-  theme: localStorage.getItem('ecg_fl_theme') || 'dark',
+  theme: localStorage.getItem('ecg_fl_theme_nb') || 'light',
   isRunning: false,
   activeStrategy: 'fedbn',
   activeMetric: 'f1',
@@ -57,7 +57,7 @@ const state = {
 // -------------------------------------------------------------
 function applyTheme(theme) {
   state.theme = theme;
-  localStorage.setItem('ecg_fl_theme', theme);
+  localStorage.setItem('ecg_fl_theme_nb', theme);
   const html = document.documentElement;
   const body = document.body;
 
@@ -278,18 +278,17 @@ function updateNodeExporterUI(data) {
   }
   if (srvTiming) {
     srvTiming.textContent = isServerRunning
-      ? `Flower gRPC :8081 • Ronde ${data.current_round || 0}/${data.total_rounds || 50} (${(data.strategy || 'FL').toUpperCase()})`
+      ? `Flower gRPC :8081 • Ronde ${data.current_round || 0}/${data.total_rounds || 40} (${(data.strategy || 'FL').toUpperCase()})`
       : 'Flower gRPC :8081 • Web UI :8501 • Standby';
   }
 
-  const srvRamPct = srvNode.ram_percent ?? (isServerRunning ? 48.2 : 34.5);
-  const srvRamGb = srvNode.ram_gb ?? ((srvRamPct * 8.0) / 100).toFixed(1);
-  if (srvRamStat) srvRamStat.textContent = `${srvRamPct}% (${srvRamGb} GB / 8.0 GB)`;
-  if (srvRamFill) srvRamFill.style.width = `${srvRamPct}%`;
-
-  const srvCpuPct = srvNode.cpu_percent ?? (isServerRunning ? 28 : 6);
-  if (srvCpuStat) srvCpuStat.textContent = `${srvCpuPct}% Core Load`;
-  if (srvCpuFill) srvCpuFill.style.width = `${srvCpuPct}%`;
+  // Telemetri hanya dari pengukuran nyata; jika tidak tersedia tampilkan "tidak tersedia"
+  const fmtRam = (n) => (n.ram_percent == null ? 'tidak tersedia' : `${n.ram_percent}% (${n.ram_gb} GB / ${n.ram_total_gb} GB)`);
+  const fmtCpu = (n, suffix) => (n.cpu_percent == null ? 'tidak tersedia' : `${n.cpu_percent}% ${suffix}`);
+  if (srvRamStat) srvRamStat.textContent = fmtRam(srvNode);
+  if (srvRamFill) srvRamFill.style.width = `${srvNode.ram_percent ?? 0}%`;
+  if (srvCpuStat) srvCpuStat.textContent = fmtCpu(srvNode, 'Core Load');
+  if (srvCpuFill) srvCpuFill.style.width = `${srvNode.cpu_percent ?? 0}%`;
 
   // Update Clients (VM 2, VM 3, VM 4)
   const clients = data.clients || {};
@@ -323,14 +322,10 @@ function updateNodeExporterUI(data) {
       }
     }
 
-    const ramPct = info.ram_percent ?? 0;
-    const ramGb = info.ram_gb ?? ((ramPct * 8.0) / 100).toFixed(1);
-    if (ramStatEl) ramStatEl.textContent = `${ramPct}% (${ramGb} GB / 8.0 GB)`;
-    if (ramFillEl) ramFillEl.style.width = `${ramPct}%`;
-
-    const cpuPct = info.cpu_percent ?? 0;
-    if (cpuStatEl) cpuStatEl.textContent = `${cpuPct}% Load`;
-    if (cpuFillEl) cpuFillEl.style.width = `${cpuPct}%`;
+    if (ramStatEl) ramStatEl.textContent = fmtRam(info);
+    if (ramFillEl) ramFillEl.style.width = `${info.ram_percent ?? 0}%`;
+    if (cpuStatEl) cpuStatEl.textContent = fmtCpu(info, 'Load');
+    if (cpuFillEl) cpuFillEl.style.width = `${info.cpu_percent ?? 0}%`;
   });
 }
 
@@ -505,8 +500,9 @@ function renderDatasetChart(classData) {
       datasets: [{
         label: 'Frekuensi Rekaman',
         data: classData.map(c => c.count),
-        backgroundColor: classData.map((_, i) => i < 3 ? cssVar('--s1') : cssVar('--s1') + '99'),
-        borderWidth: 0,
+        backgroundColor: classData.map((_, i) => i < 3 ? cssVar('--s5') : cssVar('--s1')),
+        borderColor: cssVar('--ink'),
+        borderWidth: 2,
         borderRadius: { topLeft: 4, topRight: 4 },
         maxBarThickness: 22
       }]
@@ -565,7 +561,7 @@ const crosshairPlugin = {
     ctx.moveTo(x, chartArea.top);
     ctx.lineTo(x, chartArea.bottom);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = cssVar('--text-muted');
+    ctx.strokeStyle = cssVar('--ink');
     ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.restore();
@@ -575,25 +571,25 @@ if (typeof Chart !== 'undefined') Chart.register(crosshairPlugin);
 
 function tooltipStyle() {
   return {
-    backgroundColor: cssVar('--bg-card'),
-    titleColor: cssVar('--text-main'),
-    bodyColor: cssVar('--text-sub'),
-    borderColor: cssVar('--border-dark'),
-    borderWidth: 1,
-    padding: 10,
-    cornerRadius: 6,
+    backgroundColor: cssVar('--sheet'),
+    titleColor: cssVar('--ink'),
+    bodyColor: cssVar('--ink'),
+    borderColor: cssVar('--ink'),
+    borderWidth: 3,
+    padding: 12,
+    cornerRadius: 0,
     boxPadding: 4,
     usePointStyle: true,
-    titleFont: { family: "'Inter', sans-serif", weight: '700' },
-    bodyFont: { family: "'JetBrains Mono', monospace", size: 11 }
+    titleFont: { family: "'Space Grotesk', sans-serif", weight: '700', size: 13 },
+    bodyFont: { family: "'Space Mono', monospace", size: 11 }
   };
 }
 
 function getChartThemeColors() {
   const sc = strategyColors();
   return {
-    textColor: cssVar('--text-sub'),
-    gridColor: state.theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)',
+    textColor: cssVar('--ink'),
+    gridColor: state.theme === 'dark' ? 'rgba(243, 239, 228, 0.14)' : 'rgba(17, 17, 17, 0.12)',
     surface: cssVar('--bg-card'),
     globalColor: cssVar('--text-main'),
     vm2Color: sc.fedavg,
@@ -615,6 +611,29 @@ function updateChartTheme() {
   Object.assign(state.chartInstance.options.plugins.tooltip, tooltipStyle());
 }
 
+// Redupkan seri lain saat item legenda disorot (fokus pada satu metode)
+function applyDim(chart) {
+  chart.data.datasets.forEach((ds, i) => {
+    const m = chart.getDatasetMeta(i);
+    const base = ds.__color || ds.borderColor;
+    ds.__color = base;
+    ds.borderColor = ds.__dim ? base + '33' : base;
+    ds.borderWidth = ds.__dim ? 1.2 : (ds.__w || ds.borderWidth);
+    ds.__w = ds.__w || ds.borderWidth;
+  });
+  chart.update('none');
+}
+
+// Penanda round terbaik (sesuai aturan: dipilih dari validasi); di sini dipakai sebagai penanda nilai terbaik seri
+function bestIndexOf(vals, lowerBetter) {
+  let bi = -1, bv = null;
+  (vals || []).forEach((v, i) => {
+    if (v == null) return;
+    if (bv == null || (lowerBetter ? v < bv : v > bv)) { bv = v; bi = i; }
+  });
+  return bi;
+}
+
 function initMetricsChart() {
   const ctx = document.getElementById('liveMetricChart')?.getContext('2d');
   if (!ctx) return;
@@ -630,7 +649,7 @@ function initMetricsChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 300 },
+      animation: { duration: 900, easing: 'easeOutQuart' },
       interaction: {
         mode: 'index',
         intersect: false
@@ -640,12 +659,30 @@ function initMetricsChart() {
           display: true,
           position: 'top',
           labels: {
-            boxWidth: 8,
-            boxHeight: 8,
+            boxWidth: 10,
+            boxHeight: 10,
             usePointStyle: true,
-            pointStyle: 'circle',
+            pointStyle: 'rect',
+            generateLabels: (chart) => Chart.defaults.plugins.legend.labels.generateLabels(chart).map((l) => {
+              const ds = chart.data.datasets[l.datasetIndex] || {};
+              l.fillStyle = ds.__color || ds.borderColor;
+              l.strokeStyle = cssVar('--ink');
+              l.lineWidth = 2;
+              return l;
+            }),
             font: { family: "'Inter', sans-serif", size: 11 },
             color: colors.textColor
+          },
+          onHover: (e, item, legend) => {
+            const ch = legend.chart;
+            ch.data.datasets.forEach((ds, i) => {
+              ds.__dim = i !== item.datasetIndex;
+            });
+            applyDim(ch);
+          },
+          onLeave: (e, item, legend) => {
+            legend.chart.data.datasets.forEach((ds) => { ds.__dim = false; });
+            applyDim(legend.chart);
           },
           onClick: (e, legendItem, legend) => {
             const index = legendItem.datasetIndex;
@@ -770,13 +807,13 @@ function updateMetricsChart(metricsData, isUserAction = true) {
         data: sVals,
         borderColor: stratColors[sKey],
         backgroundColor: 'transparent',
-        borderWidth: 2,
-        tension: 0.25,
-        pointRadius: 2.5,
-        pointHoverRadius: 6,
-        pointBackgroundColor: colors.surface,
-        pointBorderColor: stratColors[sKey],
-        pointBorderWidth: 1.5,
+        borderWidth: 3,
+        tension: 0.2,
+        pointRadius: (c) => (c.dataIndex === bestIndexOf(sVals, metricKey === 'loss') ? 6 : 2.5),
+        pointHoverRadius: 7,
+        pointBackgroundColor: (c) => (c.dataIndex === bestIndexOf(sVals, metricKey === 'loss') ? stratColors[sKey] : colors.surface),
+        pointBorderColor: cssVar('--ink'),
+        pointBorderWidth: 2,
         hidden: !state.stratVisibility[sKey]
       });
     });
@@ -848,6 +885,7 @@ function updateMetricsChart(metricsData, isUserAction = true) {
     }
   }
 
+  datasets.forEach((ds) => { ds.__color = ds.borderColor; ds.__w = ds.borderWidth; ds.__dim = false; });
   state.chartInstance.data.datasets = datasets;
   updateChartTheme();
   
@@ -856,6 +894,7 @@ function updateMetricsChart(metricsData, isUserAction = true) {
   } else {
     state.chartInstance.update('none');
   }
+  document.dispatchEvent(new CustomEvent('chart:updated'));
 }
 
 // -------------------------------------------------------------
@@ -871,7 +910,12 @@ function renderLeaderboardTable(benchmarkData) {
     return;
   }
 
-  tbody.innerHTML = entries.map(([key, item]) => {
+  const f1Of = (it) => it.best_f1 ?? it.macro_f1 ?? it.f1_macro;
+  entries.sort((a, b) => (f1Of(b[1]) ?? -1) - (f1Of(a[1]) ?? -1));
+  const maxF1 = Math.max(0.0001, ...entries.map(([, it]) => Number(f1Of(it)) || 0));
+  const sColors = strategyColors();
+
+  tbody.innerHTML = entries.map(([key, item], rankIdx) => {
     const bestF1Val = item.best_f1 ?? item.macro_f1 ?? item.f1_macro;
     const f1Str = bestF1Val != null ? Number(bestF1Val).toFixed(4) : '--';
     const aurocStr = item.auroc != null ? Number(item.auroc).toFixed(4) : '--';
@@ -886,10 +930,10 @@ function renderLeaderboardTable(benchmarkData) {
 
     return `
       <tr>
-        <td><strong>${key.toUpperCase()}</strong></td>
+        <td><span class="rank-badge ${bestF1Val != null && rankIdx < 3 ? 'r' + (rankIdx + 1) : ''}">${bestF1Val != null ? rankIdx + 1 : '–'}</span><span class="strat-dot" style="background:${sColors[key] || 'var(--text-muted)'}"></span><strong>${key.toUpperCase()}</strong></td>
         <td><span class="text-muted">${item.target_heterogeneity || item.target || item.mechanism || '--'}</span></td>
         <td class="mono font-semibold">${roundsStr}</td>
-        <td class="mono" style="font-weight: 800; color: #3b82f6; font-size: 0.78rem;">${f1Str}</td>
+        <td class="mono f1-cell"><span class="num">${f1Str}</span><div class="bar"><i data-k="${key}" data-w="${bestF1Val != null ? Math.round((Number(bestF1Val) / maxF1) * 100) : 0}" style="width:${(window.__lbW || {})[key] || 0}%;background:${sColors[key] || 'var(--color-primary)'}"></i></div></td>
         <td class="mono">${aurocStr}</td>
         <td class="mono">${lossStr}</td>
         <td class="mono">${durStr}</td>
@@ -904,6 +948,13 @@ function renderLeaderboardTable(benchmarkData) {
       </tr>
     `;
   }).join('');
+
+  // animasikan bar data
+  window.__lbW = window.__lbW || {};
+  requestAnimationFrame(() => tbody.querySelectorAll('.f1-cell .bar i').forEach((el) => {
+    el.style.width = el.dataset.w + '%';
+    window.__lbW[el.dataset.k] = Number(el.dataset.w);   // render ulang berikutnya mulai dari lebar ini (tanpa kedip)
+  }));
 
   // Re-attach inspect click listeners for leaderboard buttons
   tbody.querySelectorAll('.btn-inspect-run').forEach(btn => {
@@ -986,7 +1037,7 @@ function renderHistoryTable() {
 
   const rowsHtml = list.map(r => {
     const rCount = r.rounds_done ?? (r.rounds ? r.rounds.length : 0);
-    const totalRounds = r.config?.num_rounds || 50;
+    const totalRounds = r.config?.num_rounds || 40;
     const bestF1 = r.best_f1 != null ? Number(r.best_f1).toFixed(4) : '--';
     const finalLoss = r.final_loss != null ? Number(r.final_loss).toFixed(4) : '--';
     const auroc = r.final_auroc != null ? Number(r.final_auroc).toFixed(4) : '--';
@@ -1198,9 +1249,9 @@ async function startExperiment() {
 
   const formData = new FormData(form);
   const strategy = formData.get('strategy') || 'fedbn';
-  const num_rounds = parseInt(formData.get('num_rounds') || '50', 10);
+  const num_rounds = parseInt(formData.get('num_rounds') || '40', 10);
   const local_epochs = parseInt(formData.get('local_epochs') || '1', 10);
-  const batch_size = parseInt(formData.get('batch_size') || '32', 10);
+  const batch_size = parseInt(formData.get('batch_size') || '128', 10);
   const learning_rate = parseFloat(formData.get('learning_rate') || '0.001');
   const proximal_mu = parseFloat(formData.get('proximal_mu') || '0.01');
   const seed = parseInt(formData.get('seed') || '42', 10);
@@ -1252,9 +1303,9 @@ async function queueExperiment() {
   const formData = new FormData(form);
   const payload = {
     strategy: formData.get('strategy') || 'fedbn',
-    num_rounds: parseInt(formData.get('num_rounds') || '50', 10),
+    num_rounds: parseInt(formData.get('num_rounds') || '40', 10),
     local_epochs: parseInt(formData.get('local_epochs') || '1', 10),
-    batch_size: parseInt(formData.get('batch_size') || '32', 10),
+    batch_size: parseInt(formData.get('batch_size') || '128', 10),
     learning_rate: parseFloat(formData.get('learning_rate') || '0.001'),
     proximal_mu: parseFloat(formData.get('proximal_mu') || '0.01'),
     seed: parseInt(formData.get('seed') || '42', 10),

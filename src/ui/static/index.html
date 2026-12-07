@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,15 +9,17 @@
   <!-- Modern Clean Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   
   <!-- Master Stylesheet (Supports Dark & Light Theme) -->
   <link rel="stylesheet" href="/static/css/style.css?v=3.0">
+  <link rel="stylesheet" href="/static/css/enhance.css?v=1.0">
+  <link rel="stylesheet" href="/static/css/brutal.css?v=1.0">
 </head>
-<body class="theme-dark">
+<body class="theme-light">
 
   <!-- ==============================================================================
        1. HEADER (TOP NAVIGATION BAR)
@@ -77,6 +79,59 @@
        MAIN LAYOUT CONTAINER
        ============================================================================== -->
   <main class="main-layout" id="mainContainer">
+
+    <!-- 0. NAVIGASI SEKSI + PANEL LIVE (RINGKASAN UTAMA) -->
+    <nav class="section-nav" id="sectionNav" aria-label="Navigasi seksi">
+      <a href="#heroLive" data-target="heroLive">Ringkasan</a>
+      <a href="#row1ControlOverview" data-target="row1ControlOverview">Kontrol</a>
+      <a href="#row2NodeExporter" data-target="row2NodeExporter">Node</a>
+      <a href="#row3MetricsLeaderboard" data-target="row3MetricsLeaderboard">Grafik</a>
+      <a href="#cardAnalysis" data-target="cardAnalysis">Analisis</a>
+      <a href="#cardHistoricalRunsMain" data-target="cardHistoricalRunsMain">Riwayat</a>
+    </nav>
+
+    <section class="hero" id="heroLive" aria-live="polite">
+      <div class="hero-top">
+        <div class="hero-ring" id="heroRing">
+          <svg viewBox="0 0 140 140" aria-hidden="true">
+            <circle class="ring-bg" cx="70" cy="70" r="58"/>
+            <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="58" stroke-dasharray="364.4" stroke-dashoffset="364.4" transform="rotate(-90 70 70)"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-big mono" id="ringBig">0<span>/40</span></div>
+            <div class="ring-small" id="ringSmall">ronde</div>
+          </div>
+        </div>
+
+        <div class="hero-main">
+          <div class="hero-title-row">
+            <span class="live-dot" id="heroDot"></span>
+            <h2 id="heroTitle">Standby</h2>
+            <span class="hero-chip" id="heroStrat">—</span>
+          </div>
+          <div class="hero-sub" id="heroSub">Menunggu eksperimen dimulai. Atur parameter di bagian Kontrol lalu tekan Mulai.</div>
+          <ol class="hero-stepper" id="heroStepper">
+            <li data-step="1"><span class="st-dot"></span><span class="st-txt">Broadcast</span></li>
+            <li data-step="2"><span class="st-dot"></span><span class="st-txt">Latih lokal</span></li>
+            <li data-step="3"><span class="st-dot"></span><span class="st-txt">Agregasi</span></li>
+            <li data-step="4"><span class="st-dot"></span><span class="st-txt">Evaluasi</span></li>
+          </ol>
+        </div>
+
+        <div class="hero-clients" id="heroClients">
+          <div class="hc" data-k="vm2"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">PTB-XL <em>VM 2</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
+          <div class="hc" data-k="vm3"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">Chapman <em>VM 3</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
+          <div class="hc" data-k="vm4"><span class="hc-dot"></span><div class="hc-body"><div class="hc-name">G12EC <em>VM 4</em></div><div class="hc-state">—</div><div class="hc-bar"><i></i></div></div></div>
+        </div>
+      </div>
+
+      <div class="hero-kpis">
+        <div class="kpi" id="kpiVal"><div class="kpi-label">Macro-F1 validasi <small>terbaik</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
+        <div class="kpi" id="kpiTest"><div class="kpi-label">Macro-F1 uji <small>pada round terpilih</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
+        <div class="kpi" id="kpiLoss"><div class="kpi-label">Loss validasi <small>terakhir</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
+        <div class="kpi" id="kpiTime"><div class="kpi-label">Waktu <small>berjalan · ETA</small></div><div class="kpi-value mono">—</div><div class="kpi-delta"></div><svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none"></svg></div>
+      </div>
+    </section>
 
     <!-- ==============================================================================
          1. PANDUAN KONSEPTUAL & INFORMASI EKSPERIMEN (EDUKASI FEDERATED LEARNING)
@@ -320,7 +375,7 @@
             <div class="hyperparam-grid">
               <div class="form-group">
                 <label for="inputNumRounds">Jumlah Ronde</label>
-                <input type="number" id="inputNumRounds" name="num_rounds" min="1" max="200" value="50" required>
+                <input type="number" id="inputNumRounds" name="num_rounds" min="1" max="200" value="40" required>
               </div>
 
               <div class="form-group">
@@ -330,7 +385,7 @@
 
               <div class="form-group">
                 <label for="inputBatchSize">Batch Size</label>
-                <input type="number" id="inputBatchSize" name="batch_size" min="8" max="256" step="8" value="32" required>
+                <input type="number" id="inputBatchSize" name="batch_size" min="8" max="256" step="8" value="128" required>
               </div>
 
               <div class="form-group">
@@ -393,7 +448,7 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 Mulai Eksperimen
               </button>
-              <button type="button" class="btn btn-secondary-accent" id="btnQueueRun" title="Masukkan parameter run ini ke antrean eksekusi">
+              <button type="button" class="btn btn-secondary-accent" id="btnQueueRun" hidden title="Masukkan parameter run ini ke antrean eksekusi">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 Antrikan Run
               </button>
@@ -406,7 +461,7 @@
       </section>
 
       <!-- KOLOM KANAN: RUN OVERVIEW (PROGRESS LIVE) -->
-      <section class="card panel-run-overview" id="panelRunOverview">
+      <section class="card panel-run-overview" id="panelRunOverview" hidden>
         <div class="card-header">
           <div>
             <div class="card-title">
@@ -851,6 +906,12 @@
               </select>
             </div>
 
+            <div class="chart-tools" id="chartTools">
+              <button type="button" class="tool-btn" id="btnChartFocus" title="Fokuskan sumbu-Y pada rentang data (bukan 0–1)">Fokus Y</button>
+              <button type="button" class="tool-btn" id="btnChartTable" title="Tampilkan sebagai tabel (aksesibel)">Tabel</button>
+              <button type="button" class="tool-btn" id="btnChartExport" title="Unduh grafik sebagai PNG">PNG</button>
+            </div>
+
             <!-- Metric Switcher -->
             <div class="segmented-control metric-control" id="chartMetricTabs">
               <button type="button" class="seg-btn active" data-metric="f1">Macro-F1</button>
@@ -924,9 +985,10 @@
           </div>
 
           <!-- Canvas Chart -->
-          <div class="chart-wrapper">
+          <div class="chart-wrapper" id="chartCanvasWrap">
             <canvas id="liveMetricChart"></canvas>
           </div>
+          <div class="chart-table-wrap" id="chartTableWrap" hidden></div>
         </div>
       </section>
 
@@ -1093,7 +1155,7 @@
             </thead>
             <tbody id="historyTableBodyMain">
               <tr>
-                <td colspan="9" class="text-center text-muted" style="padding: 1.5rem;">Memuat daftar riwayat eksekusi...</td>
+                <td colspan="9"><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div></td>
               </tr>
             </tbody>
           </table>
@@ -1211,7 +1273,7 @@
             </thead>
             <tbody id="historyTableBody">
               <tr>
-                <td colspan="9" class="text-center text-muted" style="padding: 1.5rem;">Memuat daftar riwayat eksekusi...</td>
+                <td colspan="9"><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div></td>
               </tr>
             </tbody>
           </table>
@@ -1292,5 +1354,6 @@
   <!-- Application Logic -->
   <script src="/static/js/app.js?v=3.0"></script>
   <script src="/static/js/analysis.js?v=1.0"></script>
+  <script src="/static/js/enhance.js?v=1.0"></script>
 </body>
 </html>

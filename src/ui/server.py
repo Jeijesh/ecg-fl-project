@@ -36,6 +36,7 @@ sys.path.insert(0, str(BASE_DIR))
 os.environ.setdefault("RESULTS_DIR", str(BASE_DIR / "results"))
 from src import results_store as rs  # noqa: E402
 from src.strategy_info import STRATEGY_INFO  # noqa: E402
+from src import telemetry as _telemetry  # noqa: E402
 
 
 def _strategy_list(value):
@@ -67,6 +68,9 @@ def _run_view(run):
         "val_loss": [rd["global"].get("val_loss") for rd in rds],
         "f1_macro": [rd["global"].get("f1_macro") for rd in rds],
         "auroc": [rd["global"].get("auroc") for rd in rds],
+        "test_f1_macro": [rd["global"].get("test_f1_macro") for rd in rds],
+        "test_auroc": [rd["global"].get("test_auroc") for rd in rds],
+        "round_duration": [rd.get("duration") for rd in rds],
     }
     datasets = {ds for rd in rds for ds in rd.get("clients", {})}
     datasets |= {c["dataset"] for c in KNOWN_CLIENTS.values()}
@@ -103,7 +107,7 @@ def build_metrics_history(active_strat):
     focus = latest.get(active_strat) or (with_rounds[-1] if with_rounds else None)
     if focus:
         v = _run_view(focus)
-        hist.update({k: v[k] for k in ("rounds", "val_loss", "f1_macro", "auroc")})
+        hist.update({k: v[k] for k in ("rounds", "val_loss", "f1_macro", "auroc", "test_f1_macro", "test_auroc", "round_duration")})
         hist["loss"] = v["train_loss"]
         hist["run_id"] = focus["run_id"]
         hist["focus_strategy"] = focus["strategy"]
@@ -542,20 +546,11 @@ class ClientTracker:
                 status = "offline"
                 detail = "Offline"
 
-            # Telemetri RAM & CPU (Grafana / Node Exporter metric)
-            base_ram = 54.2 if key == "vm2" else (68.4 if key == "vm3" else 46.7)
-            if status == "training":
-                cur_ram = round(base_ram + (float(hb.get("batch", 0) % 5) * 0.8), 1) if hb else base_ram
-                cur_cpu = 48 if key == "vm2" else (62 if key == "vm3" else 38)
-            elif status == "online":
-                cur_ram = round(base_ram * 0.72, 1)
-                cur_cpu = 12 if key == "vm2" else (14 if key == "vm3" else 10)
-            else:
-                cur_ram = 0.0
-                cur_cpu = 0
-
-            ram_pct = float(hb.get("ram_percent", cur_ram)) if hb else cur_ram
-            cpu_pct = int(hb.get("cpu_percent", cur_cpu)) if hb else cur_cpu
+            # Telemetri RAM & CPU: hanya dari heartbeat client (nilai nyata). Jika tidak ada -> None.
+            ram_pct = hb.get("ram_percent") if hb else None
+            cpu_pct = hb.get("cpu_percent") if hb else None
+            ram_total = (hb.get("ram_total_gb") if hb else None) or 8.0
+            ram_gb_val = hb.get("ram_gb") if hb else None
 
             result[key] = {
                 "id": info["id"],
@@ -568,9 +563,9 @@ class ClientTracker:
                 "container": info.get("container", ""),
                 "mount": info.get("mount", ""),
                 "class_profile": info.get("class_profile", {}),
-                "ram_percent": round(ram_pct, 1),
-                "ram_gb": round((ram_pct * 8.0) / 100.0, 1) if ram_pct > 0 else 0.0,
-                "ram_total_gb": 8.0,
+                "ram_percent": round(float(ram_pct), 1) if ram_pct is not None else None,
+                "ram_gb": ram_gb_val,
+                "ram_total_gb": ram_total,
                 "cpu_percent": cpu_pct,
                 "status": status,
                 "status_label": detail,
@@ -595,10 +590,10 @@ class ProcessManager:
     experiment_queue = []
     config = {
         "strategy": "fedbn",
-        "num_rounds": 50,
+        "num_rounds": 40,
         "local_epochs": 1,
         "learning_rate": 0.001,
-        "batch_size": 32,
+        "batch_size": 128,
         "model_arch": "resnet1d",
         "proximal_mu": 0.01,
         "seed": 42,
@@ -836,10 +831,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             item = {
                 "id": f"q_{int(time.time()*1000)}",
                 "strategy": q_cfg.get("strategy", "fedbn"),
-                "rounds": q_cfg.get("num_rounds", 50),
+                "rounds": q_cfg.get("num_rounds", 40),
                 "epochs": q_cfg.get("local_epochs", 1),
                 "lr": q_cfg.get("learning_rate", 0.001),
-                "batch_size": q_cfg.get("batch_size", 32),
+                "batch_size": q_cfg.get("batch_size", 128),
                 "mu": q_cfg.get("proximal_mu", 0.01),
                 "seed": q_cfg.get("seed", 42),
                 "optimizer": q_cfg.get("optimizer", "adam"),
@@ -944,7 +939,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             completed_strats = set()
             active_strat = None
             strat_rounds = {}
-            total_rounds = pm.config.get("num_rounds", 50)
+            total_rounds = pm.config.get("num_rounds", 40)
 
             if timing_data:
                 try:
@@ -1137,6 +1132,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             elif is_running:
                 local_batch_pct = 20 if phase_idx == 1 else (90 if phase_idx == 3 else 0)
 
+            _SRV_TELE = _telemetry.snapshot()   # RAM/CPU server nyata (dari /proc host)
             status_payload = {
                 "status": "running" if is_running else "idle",
                 "is_running": is_running,
@@ -1157,10 +1153,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                     "dashboard_port": SERVER_INFO["dashboard_port"],
                     "container": SERVER_INFO["container"],
                     "mounts": SERVER_INFO["mounts"],
-                    "ram_percent": 48.2 if is_running else 34.5,
-                    "ram_gb": round((48.2 if is_running else 34.5) * 8.0 / 100.0, 1),
-                    "ram_total_gb": 8.0,
-                    "cpu_percent": 28 if is_running else 6,
+                    "ram_percent": _SRV_TELE["ram_percent"],
+                    "ram_gb": _SRV_TELE["ram_gb"],
+                    "ram_total_gb": _SRV_TELE["ram_total_gb"],
+                    "cpu_percent": _SRV_TELE["cpu_percent"],
                     "status": "training" if is_running else "online",
                     "status_label": f"Pelatihan Aktif ({active_strat.upper() if active_strat else 'FL'})" if is_running else "Online (Standby)",
                     "current_round": current_round,
