@@ -261,6 +261,8 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
         "num_classes": NUM_CLASSES,
         "label_schema": __import__("src.preprocessing.dataset", fromlist=["LABEL_SCHEMA"]).LABEL_SCHEMA,
     }
+    if os.environ.get("RUN_TAG"):
+        config["tag"] = os.environ["RUN_TAG"]   # run uji (mis. width-test): tidak masuk analisis utama
     if os.environ.get("USE_BF16", "0") == "1":
         config["bf16_requested"] = True   # yang benar-benar aktif dicatat per client (bf16_active) tiap round
     if int(os.environ.get("SMOKE_MAX_BATCHES", 0) or 0) > 0:

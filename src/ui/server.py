@@ -136,8 +136,8 @@ def build_analysis():
         if not rds:
             continue
         cfg = r.get("config", {})
-        if cfg.get("smoke"):
-            continue   # run uji alur tidak masuk analisis
+        if cfg.get("smoke") or cfg.get("tag"):
+            continue   # run uji alur / uji konfigurasi tidak masuk analisis
         if cfg.get("label_schema") != "cinc2020-24":
             continue   # skema label lama tidak dibandingkan dengan yang baru
         strat = r["strategy"]

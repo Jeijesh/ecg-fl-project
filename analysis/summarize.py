@@ -18,8 +18,8 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
     if m.get("status") != "completed":
         continue
     cfg = m.get("config", {})
-    if cfg.get("smoke"):
-        continue   # run uji alur, bukan hasil eksperimen
+    if cfg.get("smoke") or cfg.get("tag"):
+        continue   # run uji alur / uji konfigurasi, bukan hasil eksperimen utama
     if cfg.get("label_schema") != "cinc2020-24":
         continue   # run dengan skema label lama (27 kelas / pemetaan lama) tidak dibandingkan
     rounds = [r for r in m["rounds"]
