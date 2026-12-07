@@ -96,6 +96,73 @@
       </div>
 
       <div class="card-body" style="padding-top: 0.25rem;">
+        <!-- Ilustrasi: satu ronde FL (animasi mengalir; dimatikan jika prefers-reduced-motion) -->
+        <figure class="fl-illustration" aria-label="Ilustrasi alur satu ronde federated learning">
+          <svg viewBox="0 0 900 270" role="img" aria-labelledby="flIlluTitle">
+            <title id="flIlluTitle">Server mengirim model global ke tiga rumah sakit, setiap rumah sakit melatih dengan data lokal, lalu mengirim update bobot kembali untuk diagregasi.</title>
+            <!-- jalur -->
+            <path id="dn1" class="fl-link" d="M 420 104 L 150 170"/>
+            <path id="dn2" class="fl-link" d="M 440 104 L 440 170"/>
+            <path id="dn3" class="fl-link" d="M 480 104 L 750 170"/>
+            <path id="up1" class="fl-link" d="M 180 170 L 400 104"/>
+            <path id="up2" class="fl-link" d="M 460 170 L 460 104"/>
+            <path id="up3" class="fl-link" d="M 720 170 L 500 104"/>
+            <!-- server -->
+            <rect class="fl-server" x="350" y="14" width="200" height="90" rx="12"/>
+            <g transform="translate(372 30)" stroke="var(--color-primary)" stroke-width="1.8" fill="none" stroke-linecap="round">
+              <rect x="0" y="0" width="30" height="12" rx="3"/><rect x="0" y="16" width="30" height="12" rx="3"/>
+              <circle cx="6" cy="6" r="1" fill="var(--color-primary)"/><circle cx="6" cy="22" r="1" fill="var(--color-primary)"/>
+            </g>
+            <text class="t-strong" x="414" y="45" font-size="14">Server Flower</text>
+            <text class="t-muted" x="414" y="62">Agregasi bobot global</text>
+            <text class="t-muted" x="372" y="90">hanya bobot &amp; metrik</text>
+            <!-- klien -->
+            <g>
+              <rect class="fl-node" x="40" y="170" width="220" height="88" rx="12"/>
+              <polyline class="fl-ecg" points="56,214 74,214 80,200 87,230 94,206 100,214 128,214"/>
+              <text class="t-strong" x="140" y="200" font-size="13">PTB-XL</text>
+              <text class="t-muted" x="140" y="217">VM 2 · RS A</text>
+              <text class="t-muted" x="56" y="246">🔒 data tetap di lokal</text>
+            </g>
+            <g>
+              <rect class="fl-node" x="340" y="170" width="220" height="88" rx="12"/>
+              <polyline class="fl-ecg" points="356,214 374,214 380,200 387,230 394,206 400,214 428,214"/>
+              <text class="t-strong" x="440" y="200" font-size="13">Chapman</text>
+              <text class="t-muted" x="440" y="217">VM 3 · RS B</text>
+              <text class="t-muted" x="356" y="246">🔒 data tetap di lokal</text>
+            </g>
+            <g>
+              <rect class="fl-node" x="640" y="170" width="220" height="88" rx="12"/>
+              <polyline class="fl-ecg" points="656,214 674,214 680,200 687,230 694,206 700,214 728,214"/>
+              <text class="t-strong" x="740" y="200" font-size="13">G12EC</text>
+              <text class="t-muted" x="740" y="217">VM 4 · RS C</text>
+              <text class="t-muted" x="656" y="246">🔒 data tetap di lokal</text>
+            </g>
+            <!-- paket yang mengalir -->
+            <g>
+              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn1"/></animateMotion></circle>
+              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn2"/></animateMotion></circle>
+              <circle class="fl-dot-down" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#dn3"/></animateMotion></circle>
+              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up1"/></animateMotion></circle>
+              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up2"/></animateMotion></circle>
+              <circle class="fl-dot-up" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.6s"><mpath href="#up3"/></animateMotion></circle>
+            </g>
+            <!-- nomor langkah -->
+            <g><circle class="fl-step" cx="540" cy="190" r="11"/><text class="fl-step-n" x="540" y="194">2</text></g>
+            <g><circle class="fl-step" cx="840" cy="190" r="11"/><text class="fl-step-n" x="840" y="194">2</text></g>
+            <g><circle class="fl-step" cx="300" cy="140" r="11"/><text class="fl-step-n" x="300" y="144">1</text></g>
+            <g><circle class="fl-step" cx="240" cy="190" r="11"/><text class="fl-step-n" x="240" y="194">2</text></g>
+            <g><circle class="fl-step" cx="600" cy="140" r="11"/><text class="fl-step-n" x="600" y="144">3</text></g>
+            <g><circle class="fl-step" cx="526" cy="38" r="11"/><text class="fl-step-n" x="526" y="42">4</text></g>
+          </svg>
+          <div class="fl-legend">
+            <span><i style="background: var(--s1)"></i>1 · Broadcast model global (unduh)</span>
+            <span><i style="background: var(--s3)"></i>2 · Latih lokal dengan data privat</span>
+            <span><i style="background: var(--s2)"></i>3 · Kirim update bobot (unggah)</span>
+            <span><i style="background: var(--color-primary)"></i>4 · Server mengagregasi jadi model baru</span>
+          </div>
+        </figure>
+
         <div class="explainer-grid">
           <!-- Kartu 1: Apa itu FL -->
           <div class="explainer-card">
@@ -258,7 +325,7 @@
 
               <div class="form-group">
                 <label for="inputLocalEpochs">Local Epochs</label>
-                <input type="number" id="inputLocalEpochs" name="local_epochs" min="1" max="20" value="3" required>
+                <input type="number" id="inputLocalEpochs" name="local_epochs" min="1" max="20" value="1" required>
               </div>
 
               <div class="form-group">
@@ -279,6 +346,14 @@
               <div class="form-group">
                 <label for="inputRandomSeed">Random Seed</label>
                 <input type="number" id="inputRandomSeed" name="seed" min="0" max="99999" value="42">
+              </div>
+
+              <div class="form-group">
+                <label for="inputOptimizer">Optimizer Lokal (SCAFFOLD selalu SGD)</label>
+                <select id="inputOptimizer" name="optimizer">
+                  <option value="adam" selected>Adam</option>
+                  <option value="sgd">SGD (tanpa momentum)</option>
+                </select>
               </div>
             </div>
 
@@ -901,6 +976,68 @@
     </div>
 
     <!-- ==============================================================================
+         ANALISIS HASIL: DATA UJI, KOMUNIKASI, PER KELAS
+         ============================================================================== -->
+    <section class="card full-width" id="cardAnalysis" style="margin-top: 1.25rem;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="7" width="3" height="11"/><rect x="17" y="14" width="3" height="4"/></svg>
+            Analisis Hasil Eksperimen (Data Uji)
+          </div>
+          <div class="card-subtitle">Round dipilih dari Macro-F1 <strong>validasi</strong>; angka yang ditampilkan adalah metrik <strong>uji</strong> pada round itu. Hanya run berstatus selesai.</div>
+        </div>
+        <div class="header-actions-group">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshAnalysis">Segarkan</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="analysis-tabs">
+          <div class="segmented-control" id="analysisTabs">
+            <button type="button" class="seg-btn active" data-pane="paneAcc">Akurasi (Uji)</button>
+            <button type="button" class="seg-btn" data-pane="paneCurve">Validasi vs Uji</button>
+            <button type="button" class="seg-btn" data-pane="paneComm">Komunikasi</button>
+            <button type="button" class="seg-btn" data-pane="paneClass">Per Kelas</button>
+          </div>
+          <select id="analysisMethodSelect" class="form-select-sm" style="display:none;" title="Pilih metode"></select>
+        </div>
+
+        <div id="analysisEmpty" class="analysis-empty" style="display:none;">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="48" height="44" rx="6"/><polyline points="14,36 24,36 28,26 34,44 39,32 44,36 50,36"/></svg>
+          <div><strong>Belum ada run selesai dengan data uji.</strong><br>Jalankan eksperimen dengan kode terbaru (split per pasien); hasilnya muncul di sini otomatis.</div>
+        </div>
+
+        <div class="analysis-pane active" id="paneAcc">
+          <div class="analysis-split">
+            <div class="analysis-chart"><canvas id="analysisAccChart"></canvas></div>
+            <div class="table-responsive">
+              <table class="compact-table" id="analysisAccTable">
+                <thead><tr><th>Metode</th><th>n</th><th>Macro-F1</th><th>AUROC</th><th>d/round</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="analysis-note">Batang = rata-rata antar seed; titik = tiap seed; garis = ± simpangan baku (hanya jika n ≥ 2). Variasi antar seed lebih penting daripada selisih kecil antar batang.</p>
+        </div>
+
+        <div class="analysis-pane" id="paneCurve">
+          <div class="analysis-chart"><canvas id="analysisCurveChart"></canvas></div>
+          <p class="analysis-note">Garis vertikal putus-putus menandai round terpilih (Macro-F1 validasi tertinggi). Jarak antara kurva validasi dan uji menunjukkan seberapa optimistis angka validasi.</p>
+        </div>
+
+        <div class="analysis-pane" id="paneComm">
+          <div class="analysis-chart"><canvas id="analysisCommChart"></canvas></div>
+          <p class="analysis-note">Rata-rata volume per round untuk ketiga client, dalam MiB (1 MiB = 1.048.576 byte). FedBN lebih kecil (tanpa BatchNorm); SCAFFOLD sekitar dua kali lipat (membawa control variate).</p>
+        </div>
+
+        <div class="analysis-pane" id="paneClass">
+          <div id="analysisHeatmap" class="heatmap"></div>
+          <div class="hm-scale"><span>F1 0</span><span class="bar"></span><span>1</span><span style="margin-left:0.75rem;">garis diagonal = kelas tanpa sampel positif di data uji client itu</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==============================================================================
          ROW 4: RIWAYAT EKSPERIMEN & CHECKPOINT MODEL (RUN LAMPAU - FULL CARD)
          ============================================================================== -->
     <section class="card full-width" id="cardHistoricalRunsMain" style="margin-top: 1.25rem;">
@@ -1154,5 +1291,6 @@
 
   <!-- Application Logic -->
   <script src="/static/js/app.js?v=3.0"></script>
+  <script src="/static/js/analysis.js?v=1.0"></script>
 </body>
 </html>

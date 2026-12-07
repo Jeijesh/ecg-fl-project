@@ -505,10 +505,10 @@ function renderDatasetChart(classData) {
       datasets: [{
         label: 'Frekuensi Rekaman',
         data: classData.map(c => c.count),
-        backgroundColor: classData.map((_, i) => i < 3 ? 'rgba(59, 130, 246, 0.85)' : 'rgba(139, 92, 246, 0.65)'),
-        borderColor: classData.map((_, i) => i < 3 ? '#3b82f6' : '#8b5cf6'),
-        borderWidth: 1,
-        borderRadius: 4
+        backgroundColor: classData.map((_, i) => i < 3 ? cssVar('--s1') : cssVar('--s1') + '99'),
+        borderWidth: 0,
+        borderRadius: { topLeft: 4, topRight: 4 },
+        maxBarThickness: 22
       }]
     },
     options: {
@@ -517,6 +517,7 @@ function renderDatasetChart(classData) {
       plugins: {
         legend: { display: false },
         tooltip: {
+          ...tooltipStyle(),
           callbacks: {
             label: (ctx) => `Jumlah: ${ctx.parsed.y.toLocaleString()} sampel`
           }
@@ -539,15 +540,65 @@ function renderDatasetChart(classData) {
 // -------------------------------------------------------------
 // 8. SYNCHRONIZED EVALUATION METRICS CHART (ROW 3)
 // -------------------------------------------------------------
-function getChartThemeColors() {
-  const isDark = state.theme === 'dark';
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// Warna metode = slot kategorikal tetap (tidak berubah saat filter), diambil dari token CSS
+function strategyColors() {
   return {
-    textColor: isDark ? '#cbd5e1' : '#334155',
-    gridColor: isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)',
-    globalColor: '#3b82f6',
-    vm2Color: '#10b981',
-    vm3Color: '#f59e0b',
-    vm4Color: '#a855f7'
+    fedavg: cssVar('--s1'), fedprox: cssVar('--s2'), scaffold: cssVar('--s3'),
+    fedbn: cssVar('--s4'), fedbb: cssVar('--s5'), fedsol: cssVar('--s6')
+  };
+}
+
+// Garis bidik vertikal saat hover (membaca nilai semua seri pada round yang sama)
+const crosshairPlugin = {
+  id: 'crosshair',
+  afterDatasetsDraw(chart) {
+    const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+    if (!active.length) return;
+    const { ctx, chartArea } = chart;
+    const x = active[0].element.x;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, chartArea.top);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = cssVar('--text-muted');
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+if (typeof Chart !== 'undefined') Chart.register(crosshairPlugin);
+
+function tooltipStyle() {
+  return {
+    backgroundColor: cssVar('--bg-card'),
+    titleColor: cssVar('--text-main'),
+    bodyColor: cssVar('--text-sub'),
+    borderColor: cssVar('--border-dark'),
+    borderWidth: 1,
+    padding: 10,
+    cornerRadius: 6,
+    boxPadding: 4,
+    usePointStyle: true,
+    titleFont: { family: "'Inter', sans-serif", weight: '700' },
+    bodyFont: { family: "'JetBrains Mono', monospace", size: 11 }
+  };
+}
+
+function getChartThemeColors() {
+  const sc = strategyColors();
+  return {
+    textColor: cssVar('--text-sub'),
+    gridColor: state.theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)',
+    surface: cssVar('--bg-card'),
+    globalColor: cssVar('--text-main'),
+    vm2Color: sc.fedavg,
+    vm3Color: sc.fedprox,
+    vm4Color: sc.scaffold
   };
 }
 
@@ -558,6 +609,10 @@ function updateChartTheme() {
   state.chartInstance.options.scales.y.ticks.color = colors.textColor;
   state.chartInstance.options.scales.x.grid.color = colors.gridColor;
   state.chartInstance.options.scales.y.grid.color = colors.gridColor;
+  state.chartInstance.options.scales.x.title.color = colors.textColor;
+  state.chartInstance.options.scales.y.title.color = colors.textColor;
+  state.chartInstance.options.plugins.legend.labels.color = colors.textColor;
+  Object.assign(state.chartInstance.options.plugins.tooltip, tooltipStyle());
 }
 
 function initMetricsChart() {
@@ -585,7 +640,10 @@ function initMetricsChart() {
           display: true,
           position: 'top',
           labels: {
-            boxWidth: 12,
+            boxWidth: 8,
+            boxHeight: 8,
+            usePointStyle: true,
+            pointStyle: 'circle',
             font: { family: "'Inter', sans-serif", size: 11 },
             color: colors.textColor
           },
@@ -637,9 +695,11 @@ function initMetricsChart() {
           }
         },
         tooltip: {
-          backgroundColor: 'rgba(15, 23, 42, 0.9)',
-          titleFont: { family: "'Inter', sans-serif", weight: 'bold' },
-          bodyFont: { family: "'JetBrains Mono', monospace" }
+          ...tooltipStyle(),
+          callbacks: {
+            title: (items) => items.length ? `Ronde ${items[0].label}` : '',
+            label: (c) => ` ${c.dataset.label}: ${c.parsed.y == null ? '—' : c.parsed.y.toFixed(4)}`
+          }
         }
       },
       scales: {
@@ -684,14 +744,7 @@ function updateMetricsChart(metricsData, isUserAction = true) {
   if (state.chartViewMode === 'comparison' && !state.inspectedRun) {
     const compData = state.cachedStatusData?.strategy_comparison || {};
     const strats = compData.strategies || {};
-    const stratColors = {
-      fedavg: '#2563eb',
-      fedprox: '#f97316',
-      scaffold: '#10b981',
-      fedbn: '#8b5cf6',
-      fedbb: '#ec4899',
-      fedsol: '#06b6d4'
-    };
+    const stratColors = strategyColors();
     const stratLabels = {
       fedavg: 'FedAvg',
       fedprox: 'FedProx',
@@ -717,10 +770,13 @@ function updateMetricsChart(metricsData, isUserAction = true) {
         data: sVals,
         borderColor: stratColors[sKey],
         backgroundColor: 'transparent',
-        borderWidth: 2.4,
+        borderWidth: 2,
         tension: 0.25,
-        pointRadius: 3,
+        pointRadius: 2.5,
         pointHoverRadius: 6,
+        pointBackgroundColor: colors.surface,
+        pointBorderColor: stratColors[sKey],
+        pointBorderWidth: 1.5,
         hidden: !state.stratVisibility[sKey]
       });
     });
@@ -738,11 +794,14 @@ function updateMetricsChart(metricsData, isUserAction = true) {
       label: `Global Model (${metricKey.toUpperCase()})`,
       data: getMetricArray(targetData, metricKey),
       borderColor: colors.globalColor,
-      backgroundColor: 'rgba(59, 130, 246, 0.1)',
-      borderWidth: 2.5,
+      backgroundColor: 'transparent',
+      borderWidth: 2.6,
       tension: 0.25,
-      pointRadius: 3,
-      pointHoverRadius: 5,
+      pointRadius: 2.5,
+      pointHoverRadius: 6,
+      pointBackgroundColor: colors.surface,
+      pointBorderColor: colors.globalColor,
+      pointBorderWidth: 1.5,
       hidden: !state.visibility.global
     });
 
@@ -753,9 +812,9 @@ function updateMetricsChart(metricsData, isUserAction = true) {
         data: getMetricArray(targetData.ptbxl, metricKey),
         borderColor: colors.vm2Color,
         borderWidth: 1.8,
-        borderDash: [4, 3],
         tension: 0.25,
         pointRadius: 2,
+        pointHoverRadius: 5,
         hidden: !state.visibility.vm2
       });
     }
@@ -767,9 +826,9 @@ function updateMetricsChart(metricsData, isUserAction = true) {
         data: getMetricArray(targetData.chapman, metricKey),
         borderColor: colors.vm3Color,
         borderWidth: 1.8,
-        borderDash: [4, 3],
         tension: 0.25,
         pointRadius: 2,
+        pointHoverRadius: 5,
         hidden: !state.visibility.vm3
       });
     }
@@ -781,9 +840,9 @@ function updateMetricsChart(metricsData, isUserAction = true) {
         data: getMetricArray(targetData.g12ec, metricKey),
         borderColor: colors.vm4Color,
         borderWidth: 1.8,
-        borderDash: [4, 3],
         tension: 0.25,
         pointRadius: 2,
+        pointHoverRadius: 5,
         hidden: !state.visibility.vm4
       });
     }
@@ -1140,11 +1199,12 @@ async function startExperiment() {
   const formData = new FormData(form);
   const strategy = formData.get('strategy') || 'fedbn';
   const num_rounds = parseInt(formData.get('num_rounds') || '50', 10);
-  const local_epochs = parseInt(formData.get('local_epochs') || '3', 10);
+  const local_epochs = parseInt(formData.get('local_epochs') || '1', 10);
   const batch_size = parseInt(formData.get('batch_size') || '32', 10);
   const learning_rate = parseFloat(formData.get('learning_rate') || '0.001');
   const proximal_mu = parseFloat(formData.get('proximal_mu') || '0.01');
   const seed = parseInt(formData.get('seed') || '42', 10);
+  const optimizer = formData.get('optimizer') || 'adam';
 
   // Active client checkboxes
   const active_clients = [];
@@ -1160,6 +1220,7 @@ async function startExperiment() {
     learning_rate,
     proximal_mu,
     seed,
+    optimizer,
     active_clients
   };
 
@@ -1192,11 +1253,12 @@ async function queueExperiment() {
   const payload = {
     strategy: formData.get('strategy') || 'fedbn',
     num_rounds: parseInt(formData.get('num_rounds') || '50', 10),
-    local_epochs: parseInt(formData.get('local_epochs') || '3', 10),
+    local_epochs: parseInt(formData.get('local_epochs') || '1', 10),
     batch_size: parseInt(formData.get('batch_size') || '32', 10),
     learning_rate: parseFloat(formData.get('learning_rate') || '0.001'),
     proximal_mu: parseFloat(formData.get('proximal_mu') || '0.01'),
-    seed: parseInt(formData.get('seed') || '42', 10)
+    seed: parseInt(formData.get('seed') || '42', 10),
+    optimizer: formData.get('optimizer') || 'adam'
   };
 
   try {

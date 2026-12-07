@@ -112,6 +112,97 @@ def build_metrics_history(active_strat):
     return hist
 
 
+def _mean_sd(vals):
+    vals = [float(v) for v in vals if v is not None]
+    if not vals:
+        return None, None
+    m = sum(vals) / len(vals)
+    sd = (sum((v - m) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5 if len(vals) > 1 else None
+    return m, sd
+
+
+def build_analysis():
+    """Ringkasan antar-run untuk panel Analisis Hasil.
+    Round terbaik dipilih dari Macro-F1 VALIDASI; yang dilaporkan adalah metrik UJI pada round itu."""
+    methods = {}
+    for r in rs.list_runs():
+        if r.get("status") != "completed":
+            continue
+        rds = [rd for rd in _finished_rounds(r) if rd["global"].get("test_f1_macro") is not None]
+        if not rds:
+            continue
+        cfg = r.get("config", {})
+        strat = r["strategy"]
+        label = strat + ("-sgd" if cfg.get("optimizer") == "sgd" and strat != "scaffold" else "")
+        if strat == "fedbb" and not cfg.get("use_pnb", True):
+            label = "fedbb-cbr-saja"
+        elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
+            label = "fedbb-pnb-saja"
+        best = max(rds, key=lambda rd: rd["global"].get("f1_macro") or -1.0)
+        durs = [rd["duration"] for rd in rds if rd.get("duration") is not None]
+        ups = [rd.get("upload_mib_total") for rd in _finished_rounds(r)]
+        downs = [rd.get("download_mib_total") for rd in _finished_rounds(r)]
+        clients = {ds: {"test_f1": c.get("test_f1_macro"), "test_auroc": c.get("test_auroc"),
+                        "n_test": c.get("num_test_examples")}
+                   for ds, c in best.get("clients", {}).items()}
+        per_class = {ds: c.get("test_per_class_f1", {}) for ds, c in best.get("clients", {}).items()}
+        entry = {
+            "run_id": r["run_id"], "seed": cfg.get("seed"), "best_round": best["round"],
+            "val_f1": best["global"].get("f1_macro"),
+            "test_f1": best["global"].get("test_f1_macro"),
+            "test_auroc": best["global"].get("test_auroc"),
+            "test_f1_tuned": best["global"].get("test_f1_macro_tuned"),
+            "clients": clients, "per_class": per_class,
+            "sec_per_round": sum(durs) / len(durs) if durs else None,
+            "up_mib": [v for v in ups], "down_mib": [v for v in downs],
+            "rounds": [rd["round"] for rd in rds],
+            "curve_val_f1": [rd["global"].get("f1_macro") for rd in rds],
+            "curve_test_f1": [rd["global"].get("test_f1_macro") for rd in rds],
+        }
+        methods.setdefault(label, []).append(entry)
+
+    order = []
+    for sk in STRATEGY_INFO:
+        order.append(sk)
+        if sk == "fedavg":
+            order.append("fedavg-sgd")
+    order += ["fedbb-pnb-saja", "fedbb-cbr-saja"]
+    order += [k for k in methods if k not in order]
+
+    out = {}
+    for label in [k for k in order if k in methods]:
+        runs = sorted(methods[label], key=lambda e: (e["seed"] is None, e["seed"]))
+        f1m, f1sd = _mean_sd([e["test_f1"] for e in runs])
+        aum, ausd = _mean_sd([e["test_auroc"] for e in runs])
+        # rata-rata per kelas & per client antar seed
+        pc = {}
+        for e in runs:
+            for ds, d in e["per_class"].items():
+                for cls, v in d.items():
+                    pc.setdefault(ds, {}).setdefault(cls, []).append(v)
+        pc = {ds: {c: sum(v) / len(v) for c, v in d.items()} for ds, d in pc.items()}
+        cl = {}
+        for e in runs:
+            for ds, d in e["clients"].items():
+                cl.setdefault(ds, []).append(d.get("test_f1"))
+        cl = {ds: _mean_sd(v)[0] for ds, v in cl.items()}
+        latest = runs[-1]
+        out[label] = {
+            "label": label, "n_runs": len(runs), "seeds": [e["seed"] for e in runs],
+            "test_f1_mean": f1m, "test_f1_sd": f1sd, "test_auroc_mean": aum, "test_auroc_sd": ausd,
+            "test_f1_tuned_mean": _mean_sd([e["test_f1_tuned"] for e in runs])[0],
+            "val_f1_mean": _mean_sd([e["val_f1"] for e in runs])[0],
+            "test_f1_by_seed": [e["test_f1"] for e in runs],
+            "client_test_f1": cl, "per_class_f1": pc,
+            "sec_per_round": _mean_sd([e["sec_per_round"] for e in runs])[0],
+            "curve": {"rounds": latest["rounds"], "val_f1": latest["curve_val_f1"],
+                      "test_f1": latest["curve_test_f1"], "run_id": latest["run_id"],
+                      "best_round": latest["best_round"]},
+            "comm": {"up_mib": latest["up_mib"], "down_mib": latest["down_mib"]},
+        }
+    return {"order": list(out.keys()), "methods": out}
+
+
 def build_benchmark(is_running, active_strat):
     """Tabel benchmark = ringkasan run TERBAIK tiap strategi (pilih run dengan Macro-F1 tertinggi)."""
     runs = rs.list_runs()
@@ -380,7 +471,7 @@ class ClientTracker:
                 "detail": data.get("detail", "Online"),
                 "current_round": data.get("current_round", 0),
                 "epoch": data.get("epoch", 0),
-                "total_epochs": data.get("total_epochs", pm.config.get("local_epochs", 3)),
+                "total_epochs": data.get("total_epochs", pm.config.get("local_epochs", 1)),
                 "batch": data.get("batch", 0),
                 "total_batches": data.get("total_batches", 0),
                 "learning_rate": data.get("learning_rate", pm.config.get("learning_rate", 0.001)),
@@ -485,7 +576,7 @@ class ClientTracker:
                 "status_label": detail,
                 "current_round": hb.get("current_round", 0) if hb else 0,
                 "epoch": hb.get("epoch", 0) if hb else 0,
-                "total_epochs": hb.get("total_epochs", pm.config.get("local_epochs", 3)) if hb else pm.config.get("local_epochs", 3),
+                "total_epochs": hb.get("total_epochs", pm.config.get("local_epochs", 1)) if hb else pm.config.get("local_epochs", 1),
                 "batch": hb.get("batch", 0) if hb else 0,
                 "total_batches": hb.get("total_batches", 0) if hb else 0,
                 "learning_rate": hb.get("learning_rate", pm.config.get("learning_rate", 0.001)) if hb else pm.config.get("learning_rate", 0.001),
@@ -505,7 +596,7 @@ class ProcessManager:
     config = {
         "strategy": "fedbn",
         "num_rounds": 50,
-        "local_epochs": 3,
+        "local_epochs": 1,
         "learning_rate": 0.001,
         "batch_size": 32,
         "model_arch": "resnet1d",
@@ -621,6 +712,11 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             env["PROXIMAL_MU"] = str(pm.config.get("proximal_mu", 0.01))
             env["FEDBB_ALPHA"] = str(pm.config.get("fedbb_alpha", 0.5))
             env["FEDSOL_MU"] = str(pm.config.get("fedsol_mu", 0.01))
+            env["FEDSOL_RHO"] = str(pm.config.get("fedsol_rho", 0.05))
+            env["FEDBB_USE_PNB"] = "1" if pm.config.get("fedbb_use_pnb", True) in (True, 1, "1", "true") else "0"
+            env["LOCAL_OPTIMIZER"] = str(pm.config.get("optimizer", "adam"))
+            env["SEED"] = str(pm.config.get("seed", 42))        # seed model/urutan batch
+            env["DATA_SPLIT_SEED"] = "42"                        # split data tetap untuk semua run
 
             pm.start_time = time.time()
             pm.round_timestamps = {}
@@ -726,6 +822,8 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
+            self.wfile.write(b"{}")
+            return
         elif self.path == "/api/experiment/queue":
             content_length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(content_length)
@@ -739,11 +837,12 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "id": f"q_{int(time.time()*1000)}",
                 "strategy": q_cfg.get("strategy", "fedbn"),
                 "rounds": q_cfg.get("num_rounds", 50),
-                "epochs": q_cfg.get("local_epochs", 3),
+                "epochs": q_cfg.get("local_epochs", 1),
                 "lr": q_cfg.get("learning_rate", 0.001),
                 "batch_size": q_cfg.get("batch_size", 32),
                 "mu": q_cfg.get("proximal_mu", 0.01),
                 "seed": q_cfg.get("seed", 42),
+                "optimizer": q_cfg.get("optimizer", "adam"),
                 "time": time.strftime("%H:%M:%S")
             }
             ProcessManager.experiment_queue.append(item)
@@ -1234,6 +1333,9 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             self._json(run)
             return
 
+        elif self.path == "/api/analysis":
+            self._json(build_analysis())
+            return
         elif self.path == "/api/benchmark":
             running = bool(pm.server_process and pm.server_process.poll() is None)
             self._json({
