@@ -47,7 +47,9 @@
     C.elements.bar.borderWidth = 2; C.elements.bar.borderColor = css('--ink'); C.elements.bar.borderRadius = 0;
     C.plugins.legend.display = false;
     C.plugins.tooltip.enabled = false;
-    C.animation = reduceMotion ? false : { duration: 400, easing: 'easeOutQuart' };
+    // Ubah properti, jangan ganti objeknya: mengganti Chart.defaults.animation membuat animasi warna kehilangan
+    // tipe 'color' -> "this._fn is not a function" -> animator Chart.js berhenti dan grafik lain tidak tergambar.
+    if (reduceMotion) C.animation.duration = 0; else { C.animation.duration = 400; C.animation.easing = 'easeOutQuart'; }
     C.maintainAspectRatio = false; C.responsive = true; C.locale = 'id-ID';
   }
   const axis = (title, extra = {}) => ({
@@ -238,19 +240,37 @@
       <div class="node__meta"><span class="small muted">CPU</span>${sparkSvg(h.cpu)}<span class="num small">${cpu == null ? '—' : nf(cpu, 0) + ' %'}</span>
       <span class="small muted">RAM</span>${sparkSvg(h.ram)}<span class="num small">${ram == null ? '—' : nf(ram, 1) + ' %'}</span></div>`;
   }
+  // Elemen topologi dibuat sekali lalu diperbarui di tempat, agar animasi CSS tidak terulang dari awal tiap polling.
+  function topoSkeleton() {
+    const box = $('#nodeClients'); if (box.children.length) return;
+    box.innerHTML = '<i class="pkt" aria-hidden="true"></i><i class="pkt" aria-hidden="true"></i><i class="pkt" aria-hidden="true"></i>' +
+      ['vm2', 'vm3', 'vm4'].map((k) => `<div class="node node--client" data-k="${k}" style="--c:var(${CLIENTS[k].token})"><div class="node__body"></div>
+        <div class="node__bar" aria-hidden="true"><i></i></div><p class="node__step small muted"></p></div>`).join('');
+  }
   function renderTopo(d) {
     const push = (k, cpu, ram) => { const h = S.hist[k]; h.cpu.push(cpu); h.ram.push(ram); if (h.cpu.length > 60) { h.cpu.shift(); h.ram.shift(); } };
+    topoSkeleton();
+    const ph = d.is_running ? d.phase_index : 0;
     const sv = d.server_node || {}; push('vm1', sv.cpu_percent, sv.ram_percent);
-    $('#nodeServer').innerHTML = nodeHtml('VM 1 · Server', d.is_running ? 'Berjalan' : 'Online', d.is_running ? 'run' : 'ok', S.hist.vm1, sv.cpu_percent, sv.ram_percent);
+    const srv = $('#nodeServer');
+    srv.innerHTML = nodeHtml('VM 1 · Server', d.is_running ? (ph === 3 ? 'Menggabungkan' : 'Berjalan') : 'Online', d.is_running ? 'run' : 'ok', S.hist.vm1, sv.cpu_percent, sv.ram_percent);
+    srv.classList.toggle('is-agg', ph === 3);
     const cl = d.clients || {};
-    $('#nodeClients').innerHTML = ['vm2', 'vm3', 'vm4'].map((k) => {
+    ['vm2', 'vm3', 'vm4'].forEach((k) => {
       const c = cl[k] || {}; push(k, c.cpu_percent, c.ram_percent);
-      const st = c.status === 'training' ? ['Berjalan', 'run'] : c.status === 'online' ? ['Online', 'ok'] : ['Terputus', 'fail'];
-      return `<div class="node">${nodeHtml(`${k.toUpperCase().replace('VM', 'VM ')} · ${CLIENTS[k].name}`, st[0], st[1], S.hist[k], c.cpu_percent, c.ram_percent)}</div>`;
-    }).join('');
-    const ph = d.is_running ? d.phase_index : 0; const line = $('#lineDown');
-    line.classList.toggle('is-flow', ph === 1 || ph === 3); line.classList.toggle('is-up', ph === 3);
-    $('#topoDesc').textContent = ph === 1 ? 'Server mengirim model ke client' : ph === 3 ? 'Client mengirim bobot ke server' : 'Garis bergerak hanya saat data dikirim';
+      const node = $(`#nodeClients .node[data-k="${k}"]`);
+      const training = c.status === 'training' || c.status === 'evaluating';
+      const st = c.status === 'evaluating' ? ['Evaluasi', 'run'] : c.status === 'training' ? ['Melatih', 'run'] : c.status === 'online' ? ['Online', 'ok'] : ['Terputus', 'fail'];
+      $('.node__body', node).innerHTML = nodeHtml(`${k.toUpperCase().replace('VM', 'VM ')} · ${CLIENTS[k].name}`, st[0], st[1], S.hist[k], c.cpu_percent, c.ram_percent);
+      const tb = c.total_batches || 0; const pct = training && tb ? Math.min(100, (100 * (c.batch || 0)) / tb) : 0;
+      node.classList.toggle('is-train', training); node.classList.toggle('is-off', c.status === 'offline' || !c.status);
+      $('.node__bar i', node).style.width = (training ? Math.max(pct, 4) : 0) + '%';
+      $('.node__step', node).textContent = training ? (tb ? `Batch ${c.batch || 0} / ${tb}` : 'Menyiapkan data') : (d.is_running && c.status === 'online' ? (ph === 1 ? 'Menerima model global' : ph === 3 ? 'Bobot dikirim ke server' : 'Selesai, menunggu client lain') : '');
+    });
+    const topo = $('#topo'); topo.classList.toggle('is-down', ph === 1); topo.classList.toggle('is-up', ph === 3); topo.classList.toggle('is-train', ph === 2);
+    // ujung batang vertikal = tengah kartu client terakhir
+    const last = $('#nodeClients .node:last-of-type'); if (last) $('#nodeClients').style.setProperty('--trunk-end', `${last.offsetTop + last.offsetHeight / 2}px`);
+    $('#topoDesc').textContent = ph === 1 ? 'Server mengirim model global ke client' : ph === 2 ? 'Client melatih dengan data lokal' : ph === 3 ? 'Client mengirim bobot, server menggabungkan' : 'Garis bergerak hanya saat data dikirim';
   }
 
   /* ============ PERBANDINGAN ============ */

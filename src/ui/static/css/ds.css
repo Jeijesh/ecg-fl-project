@@ -138,6 +138,13 @@
   @keyframes ds-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
   @keyframes ds-flow { to { stroke-dashoffset: -24; } }
   @keyframes ds-rail { to { background-position-y: 12px; } }
+  @keyframes ds-pkt-down { 0% { top: calc(-1 * var(--space-6)); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: calc(var(--trunk-end) - 5px); opacity: 0; } }
+  @keyframes ds-pkt-up { 0% { top: calc(var(--trunk-end) - 5px); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: calc(-1 * var(--space-6)); opacity: 0; } }
+  @keyframes ds-stripes { to { background-position-x: 17px; } }
+  @keyframes ds-agg { 0%, 100% { box-shadow: var(--shadow-sm); } 50% { box-shadow: 0 0 0 6px var(--pop-pink), var(--shadow-sm); } }
+  @keyframes ds-step { 0% { fill: var(--pop-yellow); transform: scale(1.35); } 18% { fill: var(--pop-yellow); transform: scale(1.35); } 25%, 100% { fill: var(--pop-green); transform: scale(1); } }
+  @keyframes ds-train { 0%, 24%, 58%, 100% { stroke: var(--ink); stroke-width: 2.5; } 27%, 55% { stroke: var(--primary); stroke-width: 3.5; } }
+  @keyframes ds-srv { 0%, 82%, 100% { fill: var(--pop-yellow); } 86%, 96% { fill: var(--pop-pink); } }
   @keyframes ds-flash { from { background: var(--pop-yellow); } to { background: var(--sheet); } }
   @keyframes ds-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
   @keyframes ds-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -177,10 +184,32 @@
   @media (max-width: 767px) { .hero__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .display { font-size: 32px; line-height: 36px; } }
 
   /* Topologi */
-  .topo { display: grid; gap: var(--space-4); }
-  .topo__rail { height: 32px; width: 3px; margin-left: var(--space-6); background: repeating-linear-gradient(to bottom, var(--ink) 0 6px, transparent 6px 12px); background-size: 3px 12px; }
-  .topo__rail.is-flow { animation: ds-rail var(--dur-loop) linear infinite; }
-  .topo__clients { display: grid; gap: var(--space-3); }
+  .topo { display: grid; gap: var(--space-6); }
+  .node--server { position: relative; z-index: 1; }
+  .node--server.is-agg { animation: ds-agg var(--dur-loop) var(--ease-out) infinite; }
+  /* batang vertikal dari server ke client + cabang horizontal ke tiap kartu */
+  .topo__clients { --x: 14px; --trunk-end: 100%; position: relative; display: grid; gap: var(--space-3); padding-left: 36px; }
+  .topo__clients::before { content: ""; position: absolute; left: calc(var(--x) - 1.5px); top: calc(-1 * var(--space-6)); height: calc(var(--trunk-end) + var(--space-6));
+    width: 3px; background: repeating-linear-gradient(to bottom, var(--ink) 0 6px, transparent 6px 12px); }
+  .topo.is-down .topo__clients::before, .topo.is-up .topo__clients::before { animation: ds-rail calc(var(--dur-loop) / 2) linear infinite; }
+  .topo.is-up .topo__clients::before { animation-direction: reverse; }
+  .node--client { position: relative; transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+  .node--client::before { content: ""; position: absolute; right: 100%; top: 50%; width: calc(36px - var(--x) - 1.5px); height: 3px; margin-top: -1.5px; background: var(--ink); }
+  .node--client.is-off { opacity: .55; }
+  .node--client.is-off::before { background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 8px); }
+  .node--client.is-train { transform: translate(-2px, -2px); box-shadow: var(--shadow-md); }
+  /* paket data: turun = model global, naik = bobot client */
+  .pkt { position: absolute; left: calc(var(--x) - 5px); top: calc(-1 * var(--space-6)); width: 10px; height: 10px; border: var(--bw-2) solid var(--ink); background: var(--pop-yellow); opacity: 0; z-index: 2; }
+  .topo.is-down .pkt { animation: ds-pkt-down 1.8s linear infinite; }
+  .topo.is-up .pkt { background: var(--pop-pink); animation: ds-pkt-up 1.8s linear infinite; }
+  .topo .pkt:nth-child(2) { animation-delay: .6s; } .topo .pkt:nth-child(3) { animation-delay: 1.2s; }   /* setelah .topo.is-* .pkt agar menang */
+  /* bilah progres batch saat melatih */
+  .node__bar { height: 8px; border: var(--bw-2) solid var(--ink); background: var(--sheet); overflow: hidden; display: none; }
+  .node--client.is-train .node__bar { display: block; }
+  .node__bar i { display: block; height: 100%; width: 0; background-color: var(--c, var(--primary));
+    background-image: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--sheet) 45%, transparent) 6px 12px); background-size: 17px 100%;
+    transition: width var(--dur-data) var(--ease-out); animation: ds-stripes .8s linear infinite; }
+  .node__step:empty { display: none; }
 
   /* Perbandingan */
   .multiples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
@@ -213,6 +242,14 @@
   .flow .ecg { stroke: var(--ink); stroke-width: 2.5; fill: none; }
   .flow .st { fill: var(--pop-green); stroke: var(--ink); stroke-width: 2; }
   .flow .stn { font-weight: 700; text-anchor: middle; }
+  /* animasi satu round (siklus 6 detik): 1 kirim 0-1,5 s, 2 latih 1,5-3,5 s, 3 kembalikan 3,5-5 s, 4 gabung 5-6 s */
+  .flow .st { transform-box: fill-box; transform-origin: center; animation: ds-step 6s linear infinite; }
+  .flow .st--2 { animation-delay: 1.5s; } .flow .st--3 { animation-delay: 3.5s; } .flow .st--4 { animation-delay: 5s; }
+  .flow .ecg { animation: ds-train 6s linear infinite; }
+  .flow .srv { animation: ds-srv 6s linear infinite; }
+  .flow .fpkt { stroke: var(--ink); stroke-width: 2; }
+  .flow .fpkt--down { fill: var(--pop-yellow); } .flow .fpkt--up { fill: var(--pop-pink); }
+  @media (prefers-reduced-motion: reduce) { .flow .fpkt { display: none; } }
 
   /* Sheet kontrol */
   .scrim { position: fixed; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out); z-index: 70; }
@@ -239,7 +276,6 @@
   .hero__body { display: grid; gap: var(--space-6); padding-top: var(--space-6); }
   .clients { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
   .clients legend { padding: 0 0 var(--space-2); }
-  .topo__rail.is-up { animation-direction: reverse; }
   .panel__actions .input { width: auto; min-width: 160px; }
   #panelCurve .panel__body { flex: 1; display: flex; flex-direction: column; }
   #panelCurve .chart { flex: 1; min-height: 320px; }

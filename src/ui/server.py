@@ -125,6 +125,9 @@ def _mean_sd(vals):
     return m, sd
 
 
+ANALYSIS_NUM_ROUNDS = int(os.environ.get("ANALYSIS_NUM_ROUNDS", 30))   # jumlah round eksperimen utama
+
+
 def build_analysis():
     """Ringkasan antar-run untuk panel Analisis Hasil.
     Round terbaik dipilih dari Macro-F1 VALIDASI; yang dilaporkan adalah metrik UJI pada round itu."""
@@ -146,9 +149,10 @@ def build_analysis():
             label = "fedbb-cbr-saja"
         elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
             label = "fedbb-pnb-saja"
-        width = int(cfg.get("base_filters", 64))
-        if width != 64:
-            label += f"-w{width}"   # lebar model lain dianalisis terpisah
+        if int(cfg.get("base_filters", 64)) != 64:
+            continue   # Bandingkan = eksperimen utama (lebar 64); uji lebar dianalisis lewat compare_width_fl.py
+        if int(cfg.get("num_rounds") or 0) != ANALYSIS_NUM_ROUNDS:
+            continue   # run pendek/uji coba tidak dicampur dengan run utama
         best = max(rds, key=lambda rd: rd["global"].get("f1_macro") or -1.0)
         durs = [rd["duration"] for rd in rds if rd.get("duration") is not None]
         ups = [rd.get("upload_mib_total") for rd in _finished_rounds(r)]
