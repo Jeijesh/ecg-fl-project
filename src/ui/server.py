@@ -565,7 +565,7 @@ class ProcessManager:
     experiment_queue = []
     config = {
         "strategy": "fedbn",
-        "num_rounds": 40,
+        "num_rounds": 30,
         "local_epochs": 1,
         "learning_rate": 0.001,
         "learning_rate_sgd": 0.03,
@@ -810,7 +810,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             item = {
                 "id": f"q_{int(time.time()*1000)}",
                 "strategy": q_cfg.get("strategy", "fedbn"),
-                "rounds": q_cfg.get("num_rounds", 40),
+                "rounds": q_cfg.get("num_rounds", 30),
                 "epochs": q_cfg.get("local_epochs", 1),
                 "lr": q_cfg.get("learning_rate", 0.001),
                 "lr_sgd": q_cfg.get("learning_rate_sgd", 0.03),
@@ -920,7 +920,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             completed_strats = set()
             active_strat = None
             strat_rounds = {}
-            total_rounds = pm.config.get("num_rounds", 40)
+            total_rounds = pm.config.get("num_rounds", 30)
 
             if timing_data:
                 try:

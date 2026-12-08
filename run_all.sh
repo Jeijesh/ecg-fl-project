@@ -13,8 +13,8 @@ cd "$(dirname "$0")"
 CONTAINER=${CONTAINER:-fl-dashboard}
 mkdir -p logs
 
-NUM_ROUNDS=${NUM_ROUNDS:-40}
-LEARNING_RATE_SGD=${LEARNING_RATE_SGD:-0.03}   # ganti dengan hasil pemilihan lr SGD (langkah 6d)
+NUM_ROUNDS=${NUM_ROUNDS:-30}
+LEARNING_RATE_SGD=${LEARNING_RATE_SGD:-0.03}   # lr SGD (SCAFFOLD, FedAvg-SGD); tidak dipilih lewat validasi
 SEEDS=${SEEDS:-"42 43 44"}
 MODEL_WIDTH=${MODEL_WIDTH:-64}                 # lebar ResNet1D (base_filters): 64/48/32/24/16
 

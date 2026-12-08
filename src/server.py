@@ -321,7 +321,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Flower ECG FL Server")
     parser.add_argument("--strategy", type=str, default=os.environ.get("STRATEGY", "fedbn"))
-    parser.add_argument("--rounds", type=int, default=int(os.environ.get("NUM_ROUNDS", 40)))
+    parser.add_argument("--rounds", type=int, default=int(os.environ.get("NUM_ROUNDS", 30)))
     parser.add_argument("--host", type=str, default=os.environ.get("SERVER_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=str, default=os.environ.get("SERVER_PORT", "8080"))
     parser.add_argument("--min_clients", type=int, default=int(os.environ.get("MIN_FIT_CLIENTS", 3)))
