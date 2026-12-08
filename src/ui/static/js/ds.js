@@ -146,7 +146,8 @@
     const badge = $('#heroBadge'); const done = !running && cur > 0 && cur >= total;
     badge.className = 'badge ' + (running ? 'badge--run' : done ? 'badge--ok' : 'badge--idle');
     $('#heroBadgeText').textContent = running ? 'Berjalan' : done ? 'Selesai' : 'Standby';
-    $('#heroMethod').textContent = strat ? nameOf(strat) : '—';
+    const bm = d.batch_methods || []; const bIdx = d.batch_index;
+    $('#heroMethod').textContent = strat ? nameOf(strat) + (running && bm.length > 1 && bIdx ? ` · metode ${bIdx}/${bm.length}` : '') : '—';
     $('#heroPhase').textContent = running ? (d.phase || '') : '';
 
     const m = d.metrics || {}; const [bi, bv] = bestOf(m.f1_macro);
@@ -166,7 +167,7 @@
     let delta = '', dc = '';
     if (bv != null && faBest != null && strat && strat !== 'fedavg') { const df = bv - faBest; delta = `${sgn(df)} vs FedAvg`; dc = df >= 0 ? 'up' : 'down'; }
     setKpi('#kpiF1', bv != null ? nf(bv) : '—', delta, dc);
-    setKpi('#kpiEta', running ? (d.eta_formatted || 'menghitung') : '—', running ? `berjalan ${d.elapsed_formatted || '—'}` : '');
+    setKpi('#kpiEta', running ? (d.eta_formatted || 'menghitung') : '—', running ? `berjalan ${d.elapsed_formatted || '—'}${d.batch_eta_formatted ? ' · batch ' + d.batch_eta_formatted : ''}` : '');
     setKpi('#kpiSpeed', d.speed_formatted || '—', '');
   }
 
@@ -211,7 +212,7 @@
     });
     const act = datasets.findIndex((x) => x.__m === active);
     const opts = {
-      layout: { padding: { right: 96, top: 8 } }, interaction: { mode: 'index', intersect: false },
+      layout: { padding: { right: innerWidth < 768 ? 72 : 96, top: 8 } }, interaction: { mode: 'index', intersect: false },
       plugins: { tooltip: tipOpts(), bestLine: { ds: Math.max(0, act), index: act >= 0 ? datasets[act].__best : -1 } },
       scales: { x: axis('Round'), y: axis(M.y, M.low ? { beginAtZero: false } : { min: 0, max: 1 }) },
       tipFormat: (pts) => { if (!pts.length) return []; const i = pts[0].dataIndex; const fa = pts.find((p) => p.dataset.__m === 'fedavg'); return [`Round ${i + 1}`, ...pts.map((p) => `${p.dataset.label}: ${nf(p.parsed.y)}${fa && p.dataset.__m !== 'fedavg' && p.parsed.y != null && fa.parsed.y != null ? ` (${sgn(p.parsed.y - fa.parsed.y)})` : ''}`)]; }
@@ -274,7 +275,47 @@
   }
 
   /* ============ PERBANDINGAN ============ */
-  async function loadAnalysis() { try { S.analysis = await (await fetch('/api/analysis')).json(); } catch (e) { return; } renderCompare(); }
+  // Filter Bandingkan: disimpan sebagai pengecualian, sehingga seed/metode baru otomatis ikut.
+  const CF_KEY = 'ecg_fl_cmp_filter';
+  S.cf = (() => { try { return { exclSeeds: [], exclMethods: [], rounds: null, width: null, metric: 'f1', complete: true, ...JSON.parse(localStorage.getItem(CF_KEY) || '{}') }; } catch (e) { return { exclSeeds: [], exclMethods: [], rounds: null, width: null, metric: 'f1', complete: true }; } })();
+  const saveCf = () => { try { localStorage.setItem(CF_KEY, JSON.stringify(S.cf)); } catch (e) {} };
+  async function loadAnalysis() {
+    const cf = S.cf; const av = (S.analysis && S.analysis.available) || {}; const q = new URLSearchParams();
+    if (cf.width != null) q.set('width', cf.width); if (cf.rounds != null) q.set('rounds', cf.rounds);
+    if (cf.exclSeeds.length && av.seeds) { const s = av.seeds.filter((x) => !cf.exclSeeds.includes(x)); q.set('seeds', s.length ? s.join(',') : '-1'); }
+    if (cf.exclMethods.length && av.methods) { const m = av.methods.filter((x) => !cf.exclMethods.includes(x)); q.set('methods', m.length ? m.join(',') : '-'); }
+    q.set('complete', cf.complete ? '1' : '0');
+    try { S.analysis = await (await fetch('/api/analysis?' + q)).json(); } catch (e) { return; }
+    renderFilters(); renderCompare();
+  }
+  function renderFilters() {
+    const A = S.analysis; const av = A.available || {}; const f = A.filters || {}; const cf = S.cf;
+    $('#cmpFilters').hidden = !(av.methods && av.methods.length);
+    const opts = (sel, vals, cur, fmt) => { sel.innerHTML = vals.map((v) => `<option value="${v}">${fmt(v)}</option>`).join(''); sel.value = String(cur); };
+    opts($('#fRounds'), av.rounds || [], f.rounds, (v) => `${v} round`);
+    opts($('#fWidth'), av.widths || [], f.width, (v) => `${v}`);
+    $('#fMetric').value = cf.metric; $('#fComplete').checked = cf.complete;
+    const chipRow = (box, vals, excl, label, color) => {
+      box.innerHTML = vals.map((v) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${!excl.includes(v)}">${color ? `<span class="chip__line" style="--c:${color(v)}"></span>` : ''}${label(v)}</button>`).join('');
+    };
+    chipRow($('#fSeeds'), av.seeds || [], cf.exclSeeds, (v) => v);
+    (f.dropped_seeds || []).forEach((sd) => { const b = $(`#fSeeds .chip[data-v="${sd}"]`); if (b) { b.classList.add('is-drop'); b.title = 'Tidak dipakai: belum ada di semua metode terpilih'; } });
+    chipRow($('#fMethods'), av.methods || [], cf.exclMethods, nameOf, lineColor);
+    const used = f.seeds || []; const drop = f.dropped_seeds || [];
+    $('#fInfo').textContent = (used.length ? `Rata-rata ${used.length} seed (${used.join(', ')}) · ${f.rounds} round · lebar ${f.width}.` : 'Tidak ada run yang cocok dengan filter.') +
+      (drop.length ? ` Seed ${drop.join(', ')} tidak dipakai karena belum ada di semua metode terpilih (matikan "Seed lengkap saja" untuk tetap memakainya).` : '');
+  }
+  function bindFilters() {
+    const toggle = (box, key, num) => $(box).addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return; const v = num ? Number(b.dataset.v) : b.dataset.v;
+      const ex = S.cf[key]; const i = ex.indexOf(v); i >= 0 ? ex.splice(i, 1) : ex.push(v); saveCf(); loadAnalysis();
+    });
+    toggle('#fSeeds', 'exclSeeds', true); toggle('#fMethods', 'exclMethods', false);
+    $('#fRounds').addEventListener('change', (e) => { S.cf.rounds = Number(e.target.value); saveCf(); loadAnalysis(); });
+    $('#fWidth').addEventListener('change', (e) => { S.cf.width = Number(e.target.value); S.cf.rounds = null; saveCf(); loadAnalysis(); });
+    $('#fMetric').addEventListener('change', (e) => { S.cf.metric = e.target.value; saveCf(); renderCompare(); });
+    $('#fComplete').addEventListener('change', (e) => { S.cf.complete = e.target.checked; saveCf(); loadAnalysis(); });
+  }
   function hbar(canvasId, items, o) {
     killChart('cmp'); const cv = $(canvasId);
     const x = o.x || { min: 0, max: 1 };
@@ -295,22 +336,28 @@
     const empty = !keys.length; $('#cmpEmpty').hidden = !empty; $('#cmpChartWrap').hidden = empty || ['client', 'class'].includes(S.cmpView);
     $('#cmpMultiples').hidden = empty || S.cmpView !== 'client'; $('#cmpHeat').hidden = empty || S.cmpView !== 'class'; $('#cmpMethod').hidden = empty || S.cmpView !== 'class';
     if (empty) { $('#cmpNote').textContent = ''; $('#cmpSource').textContent = ''; return; }
-    const M = A.methods; const fa = M.fedavg ? M.fedavg.test_f1_mean : null; const seeds = Math.max(...keys.map((k) => M[k].n_runs));
-    $('#cmpSource').textContent = `Rata-rata ${seeds} seed, data uji, round dipilih dari validasi`;
+    const M = A.methods; const au = S.cf.metric === 'auroc'; const MN = au ? 'AUROC' : 'Macro-F1';
+    const mean = (k) => (au ? M[k].test_auroc_mean : M[k].test_f1_mean); const sdv = (k) => (au ? M[k].test_auroc_sd : M[k].test_f1_sd);
+    const bySeed = (k) => (au ? M[k].test_auroc_by_seed : M[k].test_f1_by_seed) || [];
+    const fa = M.fedavg ? mean('fedavg') : null; const used = (A.filters && A.filters.seeds) || [];
+    $('#cmpSource').textContent = `Rata-rata ${used.length} seed (${used.join(', ') || '—'}), data uji, round dipilih dari validasi`;
     const v = S.cmpView;
     if (v === 'acc') {
-      const items = keys.map((k) => ({ key: k, label: nameOf(k), value: M[k].test_f1_mean, sd: M[k].test_f1_sd, seeds: M[k].n_runs > 1 ? M[k].test_f1_by_seed : [], fill: fillColor(k), text: nf(M[k].test_f1_mean, 3) })).sort((a, b) => b.value - a.value);
+      const items = keys.filter((k) => mean(k) != null).map((k) => ({ key: k, label: nameOf(k), value: mean(k), sd: sdv(k), seeds: M[k].n_runs > 1 ? bySeed(k) : [], fill: fillColor(k), text: nf(mean(k), 3) })).sort((a, b) => b.value - a.value);
+      if (!items.length) { killChart('cmp'); $('#cmpTitle').textContent = `${MN} per metode`; $('#cmpNote').textContent = `Belum ada nilai ${MN} pada run yang cocok dengan filter.`; return; }
       const top = items[0];
-      $('#cmpTitle').textContent = `${top.label} unggul dengan Macro-F1 uji ${nf(top.value, 3)}`;
+      $('#cmpTitle').textContent = `${top.label} unggul dengan ${MN} uji ${nf(top.value, 3)}`;
       $('#cmpNote').textContent = 'Titik besar = rata-rata, titik kecil = tiap seed, garis = ± simpangan baku (jika ≥ 2 seed).';
-      hbar('#cmpChart', items, { dots: true, ref: fa, xTitle: 'Macro-F1 (data uji)', tip: (i) => [i.label, `Macro-F1: ${nf(i.value)}${i.sd != null ? ' ± ' + nf(i.sd) : ''}`, `AUROC: ${nf(M[i.key].test_auroc_mean)}`, `Seed: ${M[i.key].n_runs}`] });
+      const lo = Math.min(...items.map((i) => Math.min(i.value - (i.sd || 0), ...i.seeds.filter((x) => x != null)))), hi = Math.max(...items.map((i) => Math.max(i.value + (i.sd || 0), ...i.seeds.filter((x) => x != null))));
+      const xr = { min: Math.max(0, Math.floor((lo - 0.03) * 20) / 20), max: Math.min(1, Math.ceil((hi + 0.03) * 20) / 20) };   // titik tidak butuh nol; zoom ke rentang data
+      hbar('#cmpChart', items, { dots: true, ref: fa, x: xr, xTitle: `${MN} (data uji)`, tip: (i) => [i.label, `${MN}: ${nf(i.value)}${i.sd != null ? ' ± ' + nf(i.sd) : ''}`, au ? `Macro-F1: ${nf(M[i.key].test_f1_mean)}` : `AUROC: ${nf(M[i.key].test_auroc_mean)}`, `Seed: ${M[i.key].seeds.join(', ')}`] });
     } else if (v === 'delta') {
-      if (fa == null) { killChart('cmp'); $('#cmpTitle').textContent = 'Selisih terhadap FedAvg'; $('#cmpNote').textContent = 'Butuh run FedAvg yang selesai sebagai acuan.'; return; }
-      const items = keys.filter((k) => k !== 'fedavg').map((k) => { const dv = M[k].test_f1_mean - fa; return { key: k, label: nameOf(k), value: dv, fill: dv >= 0 ? css('--status-ok') : css('--status-fail'), text: sgn(dv) }; }).sort((a, b) => b.value - a.value);
+      if (fa == null) { killChart('cmp'); $('#cmpTitle').textContent = 'Selisih terhadap FedAvg'; $('#cmpNote').textContent = 'Butuh run FedAvg yang selesai sebagai acuan (aktifkan FedAvg di filter Metode).'; return; }
+      const items = keys.filter((k) => k !== 'fedavg' && mean(k) != null).map((k) => { const dv = mean(k) - fa; return { key: k, label: nameOf(k), value: dv, fill: dv >= 0 ? css('--status-ok') : css('--status-fail'), text: sgn(dv) }; }).sort((a, b) => b.value - a.value);
       const mx = Math.max(0.05, ...items.map((i) => Math.abs(i.value))) * 1.2;
-      $('#cmpTitle').textContent = 'Selisih Macro-F1 uji terhadap FedAvg';
+      $('#cmpTitle').textContent = `Selisih ${MN} uji terhadap FedAvg`;
       $('#cmpNote').textContent = 'Batang ke kanan lebih baik daripada FedAvg, ke kiri lebih buruk. Tanda wajib dibaca bersama selisih antar seed.';
-      hbar('#cmpChart', items, { x: { min: -mx, max: mx }, xTitle: 'Selisih Macro-F1', tip: (i) => [i.label, `Selisih: ${sgn(i.value)}`] });
+      hbar('#cmpChart', items, { x: { min: -mx, max: mx }, xTitle: `Selisih ${MN}`, tip: (i) => [i.label, `Selisih: ${sgn(i.value)}`] });
     } else if (v === 'time' || v === 'comm') {
       const val = (k) => (v === 'time' ? M[k].sec_per_round : (() => { const c = M[k].comm; const f = (a) => { const z = (a || []).filter((x) => x != null); return z.length ? z.reduce((p, q) => p + q, 0) / z.length : null; }; const u = f(c.up_mib), dn = f(c.down_mib); return u == null && dn == null ? null : (u || 0) + (dn || 0); })());
       const items = keys.map((k) => ({ key: k, label: nameOf(k), value: val(k), fill: fillColor(k) })).filter((i) => i.value != null).sort((a, b) => b.value - a.value);
@@ -435,7 +482,7 @@
     tabs('#cmpTabs', 'view', (v) => { S.cmpView = v; renderCompare(); });
     tabs('#dataTabs', 'client', (k) => renderData(k));
     tabs('#logTabs', 'src', (s) => { S.logSrc = s; loadLog(); });
-    $('#cmpMethod').addEventListener('change', renderCompare);
+    $('#cmpMethod').addEventListener('change', renderCompare); bindFilters();
     $('#btnCurveTable').addEventListener('click', () => { const w = $('#curveTableWrap'); w.hidden = !w.hidden; $('#curveWrap').hidden = !w.hidden; $('#btnCurveTable').textContent = w.hidden ? 'Lihat tabel' : 'Lihat grafik'; renderCurve(); });
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));

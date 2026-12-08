@@ -18,6 +18,7 @@ import socket
 import signal
 import subprocess
 import mimetypes
+import urllib.parse
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
@@ -128,10 +129,22 @@ def _mean_sd(vals):
 ANALYSIS_NUM_ROUNDS = int(os.environ.get("ANALYSIS_NUM_ROUNDS", 30))   # jumlah round eksperimen utama
 
 
-def build_analysis():
-    """Ringkasan antar-run untuk panel Analisis Hasil.
-    Round terbaik dipilih dari Macro-F1 VALIDASI; yang dilaporkan adalah metrik UJI pada round itu."""
-    methods = {}
+def _analysis_label(r, cfg):
+    strat = r["strategy"]
+    label = strat + ("-sgd" if cfg.get("optimizer") == "sgd" and strat != "scaffold" else "")
+    if strat == "fedbb" and not cfg.get("use_pnb", True):
+        label = "fedbb-cbr-saja"
+    elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
+        label = "fedbb-pnb-saja"
+    return label
+
+
+def build_analysis(seeds=None, rounds=None, width=None, methods_sel=None, complete=True):
+    """Ringkasan antar-run untuk tab Bandingkan.
+    Round terbaik dipilih dari Macro-F1 VALIDASI; yang dilaporkan adalah metrik UJI pada round itu.
+    Filter: seeds (list int), rounds (jumlah round run), width (base_filters), methods_sel (list label),
+    complete=True -> hanya seed yang dimiliki SEMUA metode terpilih (rata-rata antar metode memakai seed yang sama)."""
+    pool = []   # (label, seed, width, num_rounds, run, cfg, rds)
     for r in rs.list_runs():
         if r.get("status") != "completed":
             continue
@@ -143,16 +156,38 @@ def build_analysis():
             continue   # run uji alur / uji konfigurasi tidak masuk analisis
         if cfg.get("label_schema") != "cinc2020-24":
             continue   # skema label lama tidak dibandingkan dengan yang baru
-        strat = r["strategy"]
-        label = strat + ("-sgd" if cfg.get("optimizer") == "sgd" and strat != "scaffold" else "")
-        if strat == "fedbb" and not cfg.get("use_pnb", True):
-            label = "fedbb-cbr-saja"
-        elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
-            label = "fedbb-pnb-saja"
-        if int(cfg.get("base_filters", 64)) != 64:
-            continue   # Bandingkan = eksperimen utama (lebar 64); uji lebar dianalisis lewat compare_width_fl.py
-        if int(cfg.get("num_rounds") or 0) != ANALYSIS_NUM_ROUNDS:
-            continue   # run pendek/uji coba tidak dicampur dengan run utama
+        pool.append((_analysis_label(r, cfg), cfg.get("seed"), int(cfg.get("base_filters", 64)),
+                     int(cfg.get("num_rounds") or 0), r, cfg, rds))
+
+    widths = sorted({p[2] for p in pool})
+    if width is None or width not in widths:
+        width = 64 if 64 in widths else (widths[-1] if widths else 64)
+    rounds_av = sorted({p[3] for p in pool if p[2] == width})
+    if rounds is None or rounds not in rounds_av:
+        rounds = ANALYSIS_NUM_ROUNDS if ANALYSIS_NUM_ROUNDS in rounds_av else (rounds_av[-1] if rounds_av else ANALYSIS_NUM_ROUNDS)
+    pool = [p for p in pool if p[2] == width and p[3] == rounds]
+    methods_av = sorted({p[0] for p in pool})
+    seeds_av = sorted({p[1] for p in pool if p[1] is not None})
+    if methods_sel:
+        pool = [p for p in pool if p[0] in methods_sel]
+    if seeds:
+        pool = [p for p in pool if p[1] in seeds]
+    # satu run per (metode, seed): yang terbaru
+    latest = {}
+    for p in sorted(pool, key=lambda p: p[4].get("started_at") or 0):
+        latest[(p[0], p[1])] = p
+    pool = list(latest.values())
+    dropped = []
+    if complete and pool:
+        by_m = {}
+        for p in pool:
+            by_m.setdefault(p[0], set()).add(p[1])
+        common = set.intersection(*by_m.values())
+        dropped = sorted({p[1] for p in pool if p[1] not in common and p[1] is not None})
+        pool = [p for p in pool if p[1] in common]
+
+    methods = {}
+    for label, _seed, _w, _nr, r, cfg, rds in pool:
         best = max(rds, key=lambda rd: rd["global"].get("f1_macro") or -1.0)
         durs = [rd["duration"] for rd in rds if rd.get("duration") is not None]
         ups = [rd.get("upload_mib_total") for rd in _finished_rounds(r)]
@@ -208,6 +243,7 @@ def build_analysis():
             "test_f1_tuned_mean": _mean_sd([e["test_f1_tuned"] for e in runs])[0],
             "val_f1_mean": _mean_sd([e["val_f1"] for e in runs])[0],
             "test_f1_by_seed": [e["test_f1"] for e in runs],
+            "test_auroc_by_seed": [e["test_auroc"] for e in runs],
             "client_test_f1": cl, "per_class_f1": pc,
             "sec_per_round": _mean_sd([e["sec_per_round"] for e in runs])[0],
             "curve": {"rounds": latest["rounds"], "val_f1": latest["curve_val_f1"],
@@ -215,7 +251,10 @@ def build_analysis():
                       "best_round": latest["best_round"]},
             "comm": {"up_mib": latest["up_mib"], "down_mib": latest["down_mib"]},
         }
-    return {"order": list(out.keys()), "methods": out}
+    used = sorted({e["seed"] for v in methods.values() for e in v if e["seed"] is not None})
+    return {"order": list(out.keys()), "methods": out,
+            "filters": {"width": width, "rounds": rounds, "seeds": used, "complete": bool(complete), "dropped_seeds": dropped},
+            "available": {"widths": widths, "rounds": rounds_av, "seeds": seeds_av, "methods": methods_av}}
 
 
 def build_benchmark(is_running, active_strat):
@@ -920,6 +959,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
 
             # Ekstrak current_round dari berbagai sumber (timing_file, heartbeat klien, results_store, dan server log)
             current_round = 0
+            timing_round = run_round = 0
             all_strat_keys = list(STRATEGY_INFO.keys())
             completed_strats = set()
             active_strat = None
@@ -930,7 +970,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 try:
                     valid_rounds = [int(k) for k in timing_data.keys() if str(k).isdigit()]
                     if valid_rounds:
-                        current_round = max(current_round, max(valid_rounds))
+                        timing_round = max(valid_rounds)   # file ini di-reset tiap sesi strategi
                 except Exception:
                     pass
 
@@ -950,8 +990,8 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                     if cand.get("rounds"):
                         for rd in cand["rounds"]:
                             r_num = rd.get("round", 0)
-                            if r_num > 0:
-                                current_round = max(current_round, r_num)
+                            if r_num > 0 and cand.get("status") == "running":
+                                run_round = max(run_round, r_num)
                             if not completed_durations:
                                 if rd.get("duration"):
                                     completed_durations.append(float(rd["duration"]))
@@ -971,10 +1011,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                             line_upper = line.upper()
                             for sk in all_strat_keys:
                                 if f"MEMULAI SESI FL: {sk.upper()}" in line_upper or f"STRATEGI '{sk.upper()}'" in line_upper:
+                                    if current_logged_strat != sk or f"MEMULAI SESI FL: {sk.upper()}" in line_upper:
+                                        strat_rounds[sk] = 0   # sesi baru -> hitung ulang dari 0
                                     current_logged_strat = sk
                                     active_strat = sk
-                                    if sk not in strat_rounds:
-                                        strat_rounds[sk] = 0
                                 if f"SELESAI SESI EKSPERIMEN: {sk.upper()}" in line_upper:
                                     completed_strats.add(sk)
                             if "Memulai Sesi FL:" in line and "(" in line and "Rounds)" in line:
@@ -988,7 +1028,6 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                                     part = line.split(marker)[1].split()[0].split("|")[0].split("/")[0].strip("]:,")
                                     if part.isdigit():
                                         r_val = int(part)
-                                        current_round = max(current_round, r_val)
                                         if current_logged_strat:
                                              strat_rounds[current_logged_strat] = max(strat_rounds.get(current_logged_strat, 0), r_val)
                                         break
@@ -1011,8 +1050,15 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                     if el > client_elapsed:
                         client_elapsed = float(el)
 
-            if client_rounds:
-                current_round = max(current_round, max(client_rounds))
+            # Prioritas sumber round (jangan max dari semua sumber: log & heartbeat bisa berisi round metode SEBELUMNYA
+            # pada batch "semua metode", sehingga tampilan macet di 30/30 saat metode berikutnya sudah berjalan)
+            log_round = strat_rounds.get(active_strat, 0) if active_strat else 0
+            if run_round or timing_round:
+                current_round = max(run_round, timing_round)
+            elif log_round:
+                current_round = log_round
+            elif client_rounds:
+                current_round = max(client_rounds)
 
             if not completed_durations and client_durations:
                 completed_durations.append(max(client_durations))
@@ -1037,6 +1083,8 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 h = seconds // 3600
                 m = (seconds % 3600) // 60
                 s = seconds % 60
+                if h >= 24:
+                    return f"{h // 24} hari {h % 24}j"
                 if h > 0:
                     return f"{h}j {m}m"
                 elif m > 0:
@@ -1059,13 +1107,14 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 elapsed_in_current = (time.time() - current_round_start) if current_round_start else client_elapsed
                 elapsed_in_current = max(0.0, elapsed_in_current)
                 time_left_current = max(0.0, avg_sec_per_round - elapsed_in_current)
-                eta_seconds = int((max(0, remaining_rounds - 1) * avg_sec_per_round) + time_left_current)
+                # current_round = round yang SEDANG berjalan: sisa = sisa waktu round ini + round setelahnya
+                eta_seconds = int(remaining_rounds * avg_sec_per_round + time_left_current)
 
                 speed_formatted = f"{avg_sec_per_round:.1f} s/rd"
-                if remaining_rounds <= 0:
+                if not is_running and remaining_rounds <= 0:
                     eta_formatted = "Pelatihan Selesai"
                 else:
-                    eta_formatted = f"~{format_duration(eta_seconds)} ({remaining_rounds} rd tersisa)"
+                    eta_formatted = f"~{format_duration(max(eta_seconds, 1))} ({remaining_rounds + 1} rd tersisa)"
             elif is_running and current_round > 0:
                 # Sedang mengukur waktu ronde berjalan
                 avg_sec_per_round = 0.0
@@ -1084,7 +1133,22 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 speed_formatted = "--"
                 eta_formatted = "Pelatihan Selesai" if (current_round >= total_rounds and total_rounds > 0) else "Siap dimulai"
 
-            elapsed_formatted = format_duration(elapsed_sec) if is_running else "--"
+            if is_running and not pm.start_time and active_run and active_run.get("status") == "running" and active_run.get("started_at"):
+                elapsed_sec = int(time.time() - active_run["started_at"])   # dasbor di-restart / run dari run_all.sh
+            elapsed_formatted = (format_duration(elapsed_sec) if elapsed_sec > 0 else "baru mulai") if is_running else "--"
+
+            # ETA seluruh batch ("semua metode berurutan" / daftar metode): sisa metode x round x rata-rata detik/round
+            batch = _strategy_list(pm.config.get("strategy"))
+            if batch == ["all"]:
+                batch = list(STRATEGY_INFO)
+            methods_left = 0
+            if is_running and active_strat in batch:
+                methods_left = len(batch) - batch.index(active_strat) - 1
+            batch_eta_seconds = None
+            batch_eta_formatted = ""
+            if is_running and methods_left > 0 and avg_sec_per_round > 0:
+                batch_eta_seconds = int(eta_seconds + methods_left * total_rounds * avg_sec_per_round)
+                batch_eta_formatted = f"~{format_duration(batch_eta_seconds)} untuk {methods_left + 1} metode"
 
             # Benchmark dibangun dari hasil run NYATA di results/runs (bukan data sintetis)
             benchmark_data = build_benchmark(is_running, active_strat)
@@ -1160,6 +1224,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "strategy_comparison": build_strategy_comparison_curves(),
                 "eta_seconds": eta_seconds,
                 "eta_formatted": eta_formatted,
+                "batch_eta_seconds": batch_eta_seconds,
+                "batch_eta_formatted": batch_eta_formatted,
+                "batch_methods": batch,
+                "batch_index": (batch.index(active_strat) + 1) if active_strat in batch else None,
                 "elapsed_seconds": elapsed_sec,
                 "elapsed_formatted": elapsed_formatted,
                 "speed_formatted": speed_formatted,
@@ -1173,7 +1241,6 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             return
 
         elif self.path.startswith("/api/logs"):
-            import urllib.parse
             parsed_url = urllib.parse.urlparse(self.path)
             query_params = urllib.parse.parse_qs(parsed_url.query)
             source = query_params.get("source", ["server"])[0].lower()
@@ -1218,7 +1285,6 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             return
 
         elif self.path.startswith("/api/download-model"):
-            import urllib.parse
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             tag = (q.get("tag") or ["best"])[0]
             run_id = (q.get("run") or q.get("run_id") or [None])[0]
@@ -1241,7 +1307,6 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             return
 
         elif self.path.startswith("/api/download-metrics"):
-            import urllib.parse
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             run_id = (q.get("run") or q.get("run_id") or [None])[0]
             if not run_id:
@@ -1314,8 +1379,18 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             self._json(run)
             return
 
-        elif self.path == "/api/analysis":
-            self._json(build_analysis())
+        elif self.path == "/api/analysis" or self.path.startswith("/api/analysis?"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            def _ints(key):
+                vals = [v for x in q.get(key, []) for v in x.split(",") if v.strip()]
+                try:
+                    return [int(v) for v in vals] or None
+                except ValueError:
+                    return None
+            one = lambda key: (_ints(key) or [None])[0]
+            msel = [v for x in q.get("methods", []) for v in x.split(",") if v.strip()] or None
+            self._json(build_analysis(seeds=_ints("seeds"), rounds=one("rounds"), width=one("width"),
+                                      methods_sel=msel, complete=q.get("complete", ["1"])[0] != "0"))
             return
         elif self.path == "/api/benchmark":
             running = bool(pm.server_process and pm.server_process.poll() is None)

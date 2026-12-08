@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/css/tokens.css?v=1">
-  <link rel="stylesheet" href="/static/css/ds.css?v=2">
+  <link rel="stylesheet" href="/static/css/ds.css?v=4">
 </head>
 <body>
 
@@ -34,8 +34,8 @@
     <div class="header__right">
       <span class="badge badge--idle" id="connBadge"><span class="dot"></span><span id="connText">Standby</span></span>
       <button type="button" class="btn btn--ghost btn--sm" id="btnTheme" aria-label="Ganti tema terang atau gelap"><svg class="icon"><use href="#i-sun"/></svg></button>
-      <button type="button" class="btn btn--danger" id="btnStop" hidden><svg class="icon"><use href="#i-stop"/></svg>Hentikan</button>
-      <button type="button" class="btn btn--primary" id="btnOpenSheet"><svg class="icon"><use href="#i-play"/></svg>Mulai run</button>
+      <button type="button" class="btn btn--danger" id="btnStop" aria-label="Hentikan run" hidden><svg class="icon"><use href="#i-stop"/></svg><span class="btn__txt">Hentikan</span></button>
+      <button type="button" class="btn btn--primary" id="btnOpenSheet" aria-label="Mulai run"><svg class="icon"><use href="#i-play"/></svg><span class="btn__txt">Mulai run</span></button>
     </div>
   </div>
 </header>
@@ -57,7 +57,7 @@
         <div class="rounds" id="rounds" role="img" aria-label="Kemajuan round"></div>
         <div class="hero__kpis">
           <div class="kpi kpi--hero" id="kpiF1"><span class="label muted">Macro-F1 validasi terbaik</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
-          <div class="kpi" id="kpiEta"><span class="label muted">ETA selesai</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
+          <div class="kpi" id="kpiEta"><span class="label muted">ETA metode ini</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
           <div class="kpi" id="kpiSpeed"><span class="label muted">Waktu per round</span><span class="kpi__value">—</span><span class="kpi__delta"></span></div>
         </div>
       </div>
@@ -131,6 +131,17 @@
         </div>
       </div>
       <div class="panel__body" id="cmpBody">
+        <div class="filters" id="cmpFilters" hidden>
+          <div class="filters__row">
+            <div class="filters__group"><span class="label">Seed</span><div class="chips chips--sm" id="fSeeds"></div></div>
+            <label class="filters__field"><span class="label">Round</span><select class="input" id="fRounds"></select></label>
+            <label class="filters__field"><span class="label">Lebar</span><select class="input" id="fWidth"></select></label>
+            <label class="filters__field"><span class="label">Metrik</span><select class="input" id="fMetric"><option value="f1">Macro-F1</option><option value="auroc">AUROC</option></select></label>
+            <label class="check check--sm"><input type="checkbox" id="fComplete" checked>Seed lengkap saja</label>
+          </div>
+          <div class="filters__group"><span class="label">Metode</span><div class="chips chips--sm" id="fMethods"></div></div>
+          <p class="small muted" id="fInfo"></p>
+        </div>
         <div class="chart" id="cmpChartWrap"><canvas id="cmpChart" role="img" aria-label="Perbandingan metode"></canvas></div>
         <div class="multiples" id="cmpMultiples" hidden></div>
         <div id="cmpHeat" hidden></div>
@@ -152,7 +163,7 @@
     <div class="panel">
       <div class="panel__head"><div><h2 class="panel__title">Satu round: kirim, latih, kembalikan, gabungkan</h2><p class="panel__desc">Empat langkah yang berulang di setiap round</p></div></div>
       <div class="panel__body">
-        <svg class="flow" viewBox="0 0 900 270" role="img" aria-label="Server mengirim model global ke tiga client, tiap client melatih dengan data lokal, lalu mengirim bobot kembali untuk digabung.">
+        <div class="flow-wrap"><svg class="flow" viewBox="0 0 900 270" role="img" aria-label="Server mengirim model global ke tiga client, tiap client melatih dengan data lokal, lalu mengirim bobot kembali untuk digabung.">
           <path class="link" d="M420 104 L150 170"/><path class="link" d="M450 104 L450 170"/><path class="link" d="M480 104 L750 170"/>
           <rect class="srv" x="340" y="14" width="220" height="90"/>
           <text class="t-b" x="360" y="48">Server Flower</text><text class="t-muted" x="360" y="68">Menggabungkan bobot</text><text class="t-muted" x="360" y="88">Hanya bobot dan metrik</text>
@@ -161,7 +172,7 @@
           <g><rect class="box" x="640" y="170" width="220" height="88"/><text class="t-b" x="656" y="204">G12EC</text><text class="t-muted" x="656" y="224">VM 4</text><polyline class="ecg" points="760,244 778,244 784,230 791,256 798,236 804,244 844,244"/></g>
           <g><circle class="st" cx="300" cy="140" r="12"/><text class="stn" x="300" y="145">1</text><circle class="st st--2" cx="246" cy="186" r="12"/><text class="stn" x="246" y="191">2</text><circle class="st st--3" cx="600" cy="140" r="12"/><text class="stn" x="600" y="145">3</text><circle class="st st--4" cx="540" cy="38" r="12"/><text class="stn" x="540" y="43">4</text></g>
           <g aria-hidden="true"><rect class="fpkt fpkt--down" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M420 104 L150 170" keyPoints="0;1;1" keyTimes="0;0.25;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.24;0.25;1"/></rect><rect class="fpkt fpkt--up" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M420 104 L150 170" keyPoints="1;1;0;0" keyTimes="0;0.58;0.83;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.579;0.58;0.82;0.83;1"/></rect><rect class="fpkt fpkt--down" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M450 104 L450 170" keyPoints="0;1;1" keyTimes="0;0.25;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.24;0.25;1"/></rect><rect class="fpkt fpkt--up" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M450 104 L450 170" keyPoints="1;1;0;0" keyTimes="0;0.58;0.83;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.579;0.58;0.82;0.83;1"/></rect><rect class="fpkt fpkt--down" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M480 104 L750 170" keyPoints="0;1;1" keyTimes="0;0.25;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.24;0.25;1"/></rect><rect class="fpkt fpkt--up" x="-6" y="-6" width="12" height="12" opacity="0"><animateMotion dur="6s" repeatCount="indefinite" path="M480 104 L750 170" keyPoints="1;1;0;0" keyTimes="0;0.58;0.83;1" calcMode="linear"/><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.579;0.58;0.82;0.83;1"/></rect></g>
-        </svg>
+        </svg></div>
         <p class="small muted chart__note">Data pasien tetap di lokal. 1 Kirim model global ke client · 2 Latih dengan data lokal · 3 Kirim update bobot kembali · 4 Gabungkan menjadi model baru</p>
       </div>
     </div>
@@ -230,6 +241,6 @@
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-<script src="/static/js/ds.js?v=3"></script>
+<script src="/static/js/ds.js?v=6"></script>
 </body>
 </html>
