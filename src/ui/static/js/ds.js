@@ -64,7 +64,7 @@
     let el = $('.tip', wrap);
     if (!el) { el = document.createElement('div'); el.className = 'tip'; wrap.appendChild(el); }
     if (tooltip.opacity === 0) { el.hidden = true; return; }
-    const fmt = chart.options.tipFormat;
+    const fmt = chart.config.options.tipFormat;   // opsi mentah: chart.options me-resolve fungsi sebagai opsi scriptable
     const lines = fmt ? fmt(tooltip.dataPoints || []) : (tooltip.body || []).flatMap((b) => b.lines);
     el.textContent = '';
     lines.forEach((l, i) => { const d = document.createElement(i === 0 ? 'b' : 'div'); d.textContent = l; if (i === 0) d.className = 'tip__title'; el.appendChild(d); });
@@ -215,7 +215,7 @@
       tipFormat: (pts) => { if (!pts.length) return []; const i = pts[0].dataIndex; const fa = pts.find((p) => p.dataset.__m === 'fedavg'); return [`Round ${i + 1}`, ...pts.map((p) => `${p.dataset.label}: ${nf(p.parsed.y)}${fa && p.dataset.__m !== 'fedavg' && p.parsed.y != null && fa.parsed.y != null ? ` (${sgn(p.parsed.y - fa.parsed.y)})` : ''}`)]; }
     };
     const c = S.charts.curve;
-    if (c) { c.data.labels = labels; c.data.datasets = datasets; Object.assign(c.options.scales, opts.scales); c.options.plugins.bestLine = opts.plugins.bestLine; c.options.tipFormat = opts.tipFormat; c.update(); }
+    if (c) { c.data.labels = labels; c.data.datasets = datasets; Object.assign(c.options.scales, opts.scales); c.options.plugins.bestLine = opts.plugins.bestLine; c.config.options.tipFormat = opts.tipFormat; c.update(); }
     else { S.charts.curve = new Chart($('#curveChart'), { type: 'line', data: { labels, datasets }, options: opts, plugins: [endLabels, bestLine] }); }
     $('#curveChart').setAttribute('aria-label', `${M.title}: ${series.map((s) => nameOf(s.m)).join(', ')}`);
     if (!$('#curveTableWrap').hidden) renderCurveTable(labels, datasets, M);
