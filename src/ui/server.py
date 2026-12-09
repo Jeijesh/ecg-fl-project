@@ -329,25 +329,34 @@ def build_benchmark(is_running, active_strat):
     return out
 
 
+def _is_main_eligible(r):
+    """Run yang boleh tampil di kurva/analisis: bukan smoke/uji, data penuh, skema label terbaru."""
+    cfg = r.get("config", {})
+    if cfg.get("smoke") or cfg.get("tag"):
+        return False
+    if cfg.get("train_fraction", 1) < 1 or cfg.get("eval_fraction", 1) < 1:
+        return False
+    return cfg.get("label_schema") == "cinc2020-24"
+
+
 def build_strategy_comparison_curves():
-    """Mengumpulkan kurva konvergensi model global dari run TERBAIK tiap metode FL untuk komparasi grafik."""
-    runs = rs.list_runs()
+    """Kurva per metode untuk tab Pantau.
+    Prioritas: (1) run yang SEDANG berjalan, (2) run utama terbaru (lebar 64, ANALYSIS_NUM_ROUNDS round),
+    (3) run layak terbaru lainnya. Run smoke/uji/skema lama tidak pernah dipakai."""
+    runs = rs.list_runs()   # urut started_at
     all_strategies = ["fedavg", "fedprox", "scaffold", "fedbn", "fedbb", "fedsol"]
     curves = {}
     max_round = 1
 
     for strat in all_strategies:
-        cands = [r for r in runs if r.get("strategy") == strat and _finished_rounds(r)]
-        if not cands:
+        mine = [r for r in runs if r.get("strategy") == strat and _finished_rounds(r) and _is_main_eligible(r)]
+        live = [r for r in mine if r.get("status") == "running"]
+        main = [r for r in mine if int(r.get("config", {}).get("base_filters", 64)) == 64
+                and int(r.get("config", {}).get("num_rounds") or 0) == ANALYSIS_NUM_ROUNDS]
+        best_run = (live or main or mine or [None])[-1]
+        if best_run is None:
             curves[strat] = {"rounds": [], "f1_macro": [], "auroc": [], "val_loss": [], "run_id": None}
             continue
-        
-        def _score(r):
-            rds = _finished_rounds(r)
-            sc = [rd["global"].get("f1_macro", -1.0) for rd in rds if rd.get("global", {}).get("f1_macro") is not None]
-            return max(sc) if sc else -1.0
-
-        best_run = max(cands, key=_score)
         rds = _finished_rounds(best_run)
         r_nums = []
         f1_list = []
@@ -365,6 +374,7 @@ def build_strategy_comparison_curves():
             
         curves[strat] = {
             "run_id": best_run.get("run_id"),
+            "live": best_run.get("status") == "running",
             "rounds": r_nums,
             "f1_macro": f1_list,
             "auroc": auroc_list,

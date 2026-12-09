@@ -199,7 +199,7 @@
     const wrap = $('#curveWrap'); const has = series.length > 0;
     $('#curveTitle').textContent = M.title;
     $('#curveDesc').textContent = has ? `Satu garis per metode, round terbaik ditandai lingkaran penuh` : 'Belum ada round yang selesai';
-    $('#curveSource').textContent = has ? 'Run terbaik tiap metode, data validasi' : '';
+    $('#curveSource').textContent = has ? 'Run yang sedang berjalan atau run utama terbaru tiap metode, data validasi' : '';
     $('#curveNote').textContent = has ? 'Garis putus-putus vertikal menandai round terbaik metode yang sedang berjalan.' : 'Mulai run untuk melihat kurvanya.';
     if (!has) { killChart('curve'); wrap.replaceChildren(Object.assign(document.createElement('canvas'), { id: 'curveChart' })); return; }
     if (!$('#curveChart')) wrap.replaceChildren(Object.assign(document.createElement('canvas'), { id: 'curveChart' }));
