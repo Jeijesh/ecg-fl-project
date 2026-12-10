@@ -508,19 +508,91 @@
 
   /* ============ SHEET KONTROL ============ */
   const sheet = $('#sheet'), scrim = $('#scrim');
-  function openSheet(open) { sheet.classList.toggle('is-open', open); scrim.classList.toggle('is-open', open); sheet.setAttribute('aria-hidden', String(!open)); if (open) $('#fStrategy').focus(); }
+  function openSheet(open) { sheet.classList.toggle('is-open', open); scrim.classList.toggle('is-open', open); sheet.setAttribute('aria-hidden', String(!open)); if (open) $('#fStrategy').focus(); else setEditMode(null); }
   function syncFields() { const s = $('#fStrategy').value; $$('[data-for]', sheet).forEach((f) => { f.hidden = !(s === f.dataset.for || s === 'all'); }); seedInfo(); }
   /* Ringkasan ulangan: seed yang akan dijalankan dan jumlah run (seed x metode, urutan seed dulu) */
   function seedInfo() {
-    const f = $('#runForm'); const s0 = Number(f.elements.seed.value) || 0; const n = Math.max(1, Math.min(10, Number(f.elements.repeats.value) || 1));
-    const m = $('#fStrategy').value === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1; const seeds = Array.from({ length: n }, (_, i) => s0 + i);
-    $('#fSeedInfo').textContent = n > 1 || m > 1 ? `Seed: ${seeds.join(', ')} · total ${n * m} run${m > 1 ? ` (${m} metode × ${n} seed; semua metode seed ${s0} dulu, lalu seed berikutnya)` : ''}. Setup lain sama persis.` : '';
+    const f = $('#runForm'); const custom = parseSeeds(f.elements.seeds.value); const s0 = Number(f.elements.seed.value) || 0; const n0 = Math.max(1, Math.min(10, Number(f.elements.repeats.value) || 1));
+    const seeds = custom.length ? custom : Array.from({ length: n0 }, (_, i) => s0 + i); const n = seeds.length;
+    f.elements.seed.disabled = f.elements.repeats.disabled = custom.length > 0;
+    const m = $('#fStrategy').value === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1;
+    $('#fSeedInfo').textContent = n > 1 || m > 1 || custom.length ? `Seed: ${seeds.join(', ')}${custom.length ? ' (daftar khusus; seed awal dan ulangan diabaikan)' : ''} · total ${n * m} run${m > 1 ? ` (${m} metode × ${n} seed; semua metode seed ${seeds[0]} dulu, lalu seed berikutnya)` : ''}. Setup lain sama persis.` : '';
   }
   async function startRun(e) {
-    e.preventDefault(); const f = new FormData($('#runForm')); const num = (k) => Number(f.get(k));
-    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), repeats: num('repeats') || 1, optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    e.preventDefault(); if (S.editQ) { saveQueueItem(); return; } const payload = formPayload();
     try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round${payload.repeats > 1 ? ` · ${payload.repeats} seed` : ''}`); poll(); }
     catch (err) { toast('Run gagal dimulai', String(err.message || err)); }
+  }
+
+  /* ============ ANTREAN RUN ============ */
+  const parseSeeds = (v) => String(v || '').split(/[\s,;]+/).map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 10);
+  const escH = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  function formPayload() {
+    const fe = $('#runForm'); const f = new FormData(fe); const num = (k) => Number(fe.elements[k].value);
+    const p = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), repeats: num('repeats') || 1, optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    const seeds = parseSeeds(fe.elements.seeds.value); if (seeds.length) { p.seeds = seeds; p.seed = seeds[0]; p.repeats = seeds.length; }
+    return p;
+  }
+  function fillForm(p) {
+    const fe = $('#runForm'); fe.reset();
+    Object.entries(p || {}).forEach(([k, v]) => { const el = fe.elements[k]; if (el && !(el instanceof RadioNodeList) && k !== 'seeds') el.value = v; });
+    fe.elements.seeds.value = (p.seeds || []).join(', ');
+    $$('input[name="client"]', fe).forEach((c) => { c.checked = !p.active_clients || p.active_clients.includes(c.value); });
+    syncFields();
+  }
+  const seedsOf = (p) => (p.seeds && p.seeds.length ? p.seeds : Array.from({ length: Math.max(1, Math.min(10, Number(p.repeats) || 1)) }, (_, i) => Number(p.seed ?? 42) + i));
+  const methodOf = (p) => (p.strategy === 'all' ? 'Semua metode' : nameOf(p.strategy || '—'));
+  const optOf = (p) => (p.strategy === 'scaffold' || p.optimizer === 'sgd' ? `SGD · ${p.learning_rate_sgd ?? 0.03}` : `Adam · ${p.learning_rate ?? 0.001}`);
+  const clientsOf = (p) => (p.active_clients || ['vm2', 'vm3', 'vm4']).map((k) => (CLIENTS[k] || { name: k }).name).join(', ');
+  const runsOf = (p) => seedsOf(p).length * (p.strategy === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1);
+  function setEditMode(id) {
+    S.editQ = id || null;
+    $('#sheetTitle').textContent = id ? 'Ubah item antrean' : 'Mulai run baru';
+    $('#btnStart').hidden = Boolean(id); $('#btnEnqueue').textContent = id ? 'Simpan perubahan' : 'Tambah ke antrean';
+    if (S.queue) renderQueue(S.queue, true);
+  }
+  async function queueAct(action, extra) {
+    try { const r = await fetch('/api/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) }); const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status); renderQueue(j.queue, true); return j; }
+    catch (err) { toast('Antrean gagal diubah', String(err.message || err)); return null; }
+  }
+  async function enqueue() {
+    if (S.editQ) { saveQueueItem(); return; }
+    const p = formPayload(); if (await queueAct('add', { params: p })) { openSheet(false); toast('Masuk antrean', `${methodOf(p)} · seed ${seedsOf(p).join(', ')}`); }
+  }
+  async function saveQueueItem() {
+    const p = formPayload(); if (await queueAct('update', { id: S.editQ, params: p })) { openSheet(false); toast('Item antrean diubah', `${methodOf(p)} · seed ${seedsOf(p).join(', ')}`); }
+  }
+  function editQueueItem(id) {
+    const it = ((S.queue || {}).items || []).find((x) => x.id === id); if (!it) return;
+    fillForm(it.params); openSheet(true); setEditMode(id);
+  }
+  function renderQueue(q, force) {
+    if (!q || !$('#queueRows')) return; const sig = JSON.stringify(q) + (S.editQ || '');
+    if (!force && sig === S.queueSig) return; S.queue = q; S.queueSig = sig;
+    const items = q.items || [], cur = q.current, running = Boolean(S.status && S.status.is_running);
+    $('#btnQueuePause').textContent = q.paused ? 'Lanjutkan' : 'Jeda'; $('#btnQueuePause').disabled = !items.length && !q.paused; $('#btnQueueClear').disabled = !items.length;
+    const nRuns = items.reduce((a, it) => a + runsOf(it.params || {}), 0);
+    $('#queueDesc').textContent = items.length
+      ? `${items.length} item · ${nRuns} run menunggu. ${q.paused ? 'Antrean dijeda: tekan Lanjutkan untuk menjalankan.' : running ? 'Item pertama mulai otomatis setelah run yang berjalan selesai.' : 'Item pertama segera dimulai (jeda ±20 detik agar client siap).'}`
+      : 'Antrean kosong. Isi form lalu pilih Tambah ke antrean.';
+    const n = $('#queueNotice'); n.hidden = !q.notice; n.textContent = q.notice || '';
+    const row = (p, i, status, acts, cls) => `<tr class="${cls || ''}"><td class="r">${i}</td><td>${status}</td><td>${escH(methodOf(p))}</td><td class="num">${escH(seedsOf(p).join(', '))}</td><td class="r">${escH(p.num_rounds ?? '—')}</td><td>${escH(optOf(p))}</td><td class="r">${escH(p.base_filters ?? 64)}</td><td>${escH(clientsOf(p))}</td><td>${acts}</td></tr>`;
+    const btn = (act, id, label, title, dis) => `<button type="button" class="btn btn--ghost btn--sm" data-qact="${act}" data-qid="${escH(id)}" title="${title}" aria-label="${title}"${dis ? ' disabled' : ''}>${label}</button>`;
+    let html = cur ? row(cur.params || {}, '▶', '<span class="badge badge--run"><span class="dot"></span>Berjalan</span>', '<span class="muted small">pakai Hentikan</span>', 'is-current') : '';
+    html += items.map((it, i) => row(it.params || {}, i + 1, `<span class="badge badge--idle"><span class="dot"></span>${q.paused ? 'Dijeda' : i === 0 ? 'Berikutnya' : 'Menunggu'}</span>`,
+      `<div class="queue__acts">${btn('up', it.id, '↑', 'Naikkan', i === 0)}${btn('down', it.id, '↓', 'Turunkan', i === items.length - 1)}${btn('edit', it.id, 'Ubah', 'Ubah setup dan seed')}${btn('dup', it.id, 'Salin', 'Gandakan item')}${btn('remove', it.id, 'Hapus', 'Keluarkan dari antrean')}</div>`, it.id === S.editQ ? 'is-editing' : '')).join('');
+    $('#queueRows').innerHTML = html || '<tr><td colspan="9" class="muted">Tidak ada item di antrean.</td></tr>';
+    const hist = q.history || []; $('#queueHist').hidden = !hist.length; $('#queueHistSum').textContent = `Riwayat antrean (${hist.length})`;
+    const t = (x) => (x ? new Date(x * 1000).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+    $('#queueHistRows').innerHTML = hist.map((h) => `<tr><td>${escH(methodOf(h.params || {}))}</td><td class="num">${escH(seedsOf(h.params || {}).join(', '))}</td><td>${t(h.started_at)}</td><td>${t(h.finished_at)}</td><td>${escH(h.result || '—')}</td><td>${btn('requeue', h.id, 'Antrekan lagi', 'Masukkan lagi ke antrean')}</td></tr>`).join('');
+  }
+  async function onQueueClick(e) {
+    const b = e.target.closest('[data-qact]'); if (!b) return; const id = b.dataset.qid, act = b.dataset.qact; const q = S.queue || {};
+    if (act === 'up' || act === 'down') queueAct('move', { id, delta: act === 'up' ? -1 : 1 });
+    else if (act === 'edit') editQueueItem(id);
+    else if (act === 'remove') { if (confirm('Keluarkan item ini dari antrean?')) { if (S.editQ === id) openSheet(false); queueAct('remove', { id }); } }
+    else if (act === 'dup') { const i = (q.items || []).findIndex((x) => x.id === id); if (i >= 0) queueAct('add', { params: q.items[i].params, position: i + 1 }); }
+    else if (act === 'requeue') { const h = (q.history || []).find((x) => x.id === id); if (h) { await queueAct('add', { params: h.params }); toast('Masuk antrean lagi', methodOf(h.params || {})); } }
   }
 
   /* ============ LOG ============ */
@@ -541,7 +613,7 @@
     const prev = S.status; S.status = d; const running = Boolean(d.is_running);
     const b = $('#connBadge'); b.className = 'badge ' + (running ? 'badge--run' : 'badge--ok'); $('#connText').textContent = running ? 'Berjalan' : 'Online';
     $('#btnStop').hidden = !running; $('#btnStart').disabled = running;
-    renderHero(d); renderCurve(); renderTopo(d); if ($('#page-tentang').classList.contains('is-active') && !S.charts.data) renderData();
+    renderHero(d); renderCurve(); renderTopo(d); renderQueue(d.queue); if ($('#page-tentang').classList.contains('is-active') && !S.charts.data) renderData();
     if (prev) {
       if (!prev.is_running && running) toast('Run dimulai', `${nameOf((d.strategy || '').toLowerCase())} · ${d.total_rounds} round`);
       if (prev.is_running && !running) { const ok = (d.current_round || 0) >= (d.total_rounds || 1); toast(ok ? 'Run selesai' : 'Run berhenti', `${nameOf((d.strategy || '').toLowerCase())} · round ${d.current_round} dari ${d.total_rounds}`); loadRuns(); loadAnalysis(); }
@@ -578,7 +650,12 @@
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));
     addEventListener('keydown', (e) => { if (e.key === 'Escape') openSheet(false); });
-    $('#fStrategy').addEventListener('change', syncFields); $('#runForm').addEventListener('input', (e) => { if (['seed', 'repeats'].includes(e.target.name)) seedInfo(); }); $('#runForm').addEventListener('reset', () => setTimeout(syncFields)); syncFields(); $('#runForm').addEventListener('submit', startRun);
+    $('#fStrategy').addEventListener('change', syncFields); $('#runForm').addEventListener('input', (e) => { if (['seed', 'repeats', 'seeds'].includes(e.target.name)) seedInfo(); });
+    $('#btnEnqueue').addEventListener('click', () => { if ($('#runForm').reportValidity()) enqueue(); });
+    $('#btnQueueAdd').addEventListener('click', () => { setEditMode(null); openSheet(true); });
+    $('#btnQueuePause').addEventListener('click', () => queueAct((S.queue || {}).paused ? 'resume' : 'pause'));
+    $('#btnQueueClear').addEventListener('click', () => { if (confirm('Kosongkan semua item antrean? Run yang sedang berjalan tidak ikut dihentikan.')) { openSheet(false); queueAct('clear'); } });
+    $('#panelQueue').addEventListener('click', onQueueClick); $('#runForm').addEventListener('reset', () => setTimeout(syncFields)); syncFields(); $('#runForm').addEventListener('submit', startRun);
     $('#btnStop').addEventListener('click', async () => { if (confirm('Hentikan run yang sedang berjalan?')) { await fetch('/api/experiment/stop', { method: 'POST' }); toast('Run dihentikan'); poll(); } });
     $('#btnReset').addEventListener('click', async () => { if (confirm('Reset konfigurasi dan status run?')) { await fetch('/api/experiment/reset', { method: 'POST' }); toast('Konfigurasi di-reset'); poll(); } });
     $('#logHead').addEventListener('click', () => toggleLog(!$('#logbar').classList.contains('is-open')));

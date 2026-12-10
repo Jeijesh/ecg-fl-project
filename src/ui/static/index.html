@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/css/tokens.css?v=1">
-  <link rel="stylesheet" href="/static/css/ds.css?v=5">
+  <link rel="stylesheet" href="/static/css/ds.css?v=6">
 </head>
 <body>
 
@@ -91,6 +91,25 @@
           <div class="node node--server" id="nodeServer"></div>
           <div class="topo__clients" id="nodeClients"></div>
         </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelQueue">
+      <div class="panel__head">
+        <div><h2 class="panel__title">Antrean run</h2><p class="panel__desc" id="queueDesc">Item berikutnya mulai otomatis setelah run yang berjalan selesai</p></div>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--sm" id="btnQueuePause">Jeda</button>
+          <button type="button" class="btn btn--sm" id="btnQueueClear">Kosongkan</button>
+          <button type="button" class="btn btn--primary btn--sm" id="btnQueueAdd"><svg class="icon"><use href="#i-play"/></svg>Tambah ke antrean</button>
+        </div>
+      </div>
+      <div class="panel__body">
+        <p class="small queue__notice" id="queueNotice" hidden></p>
+        <div class="table-wrap"><table class="table" id="queueTable">
+          <thead><tr><th class="r">#</th><th>Status</th><th>Metode</th><th>Seed</th><th class="r">Round</th><th>Optimizer · LR</th><th class="r">Lebar</th><th>Client</th><th>Aksi</th></tr></thead>
+          <tbody id="queueRows"><tr><td colspan="9" class="muted">Memuat antrean...</td></tr></tbody>
+        </table></div>
+        <details class="picker" id="queueHist" hidden><summary id="queueHistSum">Riwayat antrean</summary><div class="table-wrap"><table class="table"><thead><tr><th>Metode</th><th>Seed</th><th>Mulai</th><th>Selesai</th><th>Hasil</th><th>Aksi</th></tr></thead><tbody id="queueHistRows"></tbody></table></div></details>
       </div>
     </div>
 
@@ -197,7 +216,7 @@
 <!-- ============ SHEET KONTROL RUN ============ -->
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-label="Kontrol run" aria-hidden="true">
-  <div class="sheet__head"><h2 class="panel__title">Mulai run baru</h2><button type="button" class="btn btn--ghost btn--sm" id="btnCloseSheet" aria-label="Tutup"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="sheet__head"><h2 class="panel__title" id="sheetTitle">Mulai run baru</h2><button type="button" class="btn btn--ghost btn--sm" id="btnCloseSheet" aria-label="Tutup"><svg class="icon"><use href="#i-x"/></svg></button></div>
   <form class="sheet__body" id="runForm">
     <label class="field"><span>Metode</span>
       <select class="input" name="strategy" id="fStrategy">
@@ -213,6 +232,7 @@
       <label class="field"><span>LR SGD (SCAFFOLD, optimizer SGD)</span><input class="input" type="number" name="learning_rate_sgd" step="0.001" min="0" value="0.03"></label>
       <label class="field"><span>Seed awal</span><input class="input" type="number" name="seed" min="0" max="99999" value="42"></label>
       <label class="field"><span>Ulangan (seed berbeda)</span><input class="input" type="number" name="repeats" min="1" max="10" value="1"></label>
+      <label class="field"><span>Daftar seed khusus (opsional)</span><input class="input" type="text" name="seeds" inputmode="numeric" placeholder="mis. 42, 44, 47" pattern="[0-9 ,]*"></label>
       <label class="field"><span>Lebar model (base_filters)</span><select class="input" name="base_filters"><option value="64" selected>64 · 3,87 jt parameter</option><option value="48">48 · 2,18 jt</option><option value="32">32 · 0,98 jt</option><option value="24">24 · 0,55 jt</option><option value="16">16 · 0,25 jt</option></select></label>
       <label class="field"><span>Optimizer</span><select class="input" name="optimizer"><option value="adam">Adam</option><option value="sgd">SGD tanpa momentum</option></select></label>
       <label class="field" data-for="fedprox"><span>Mu (FedProx)</span><input class="input" type="number" name="proximal_mu" step="0.001" min="0" value="0.01"></label>
@@ -227,7 +247,7 @@
       <label class="check"><input type="checkbox" name="client" value="vm4" checked>G12EC · VM 4</label>
     </fieldset>
   </form>
-  <div class="sheet__foot"><button type="submit" form="runForm" class="btn btn--primary grow" id="btnStart"><svg class="icon"><use href="#i-play"/></svg>Mulai</button><button type="button" class="btn" id="btnReset">Reset</button></div>
+  <div class="sheet__foot"><button type="submit" form="runForm" class="btn btn--primary grow" id="btnStart"><svg class="icon"><use href="#i-play"/></svg>Mulai</button><button type="button" class="btn grow" id="btnEnqueue">Tambah ke antrean</button><button type="button" class="btn" id="btnReset">Reset</button></div>
 </aside>
 
 <!-- ============ LOG ============ -->
@@ -246,6 +266,6 @@
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-<script src="/static/js/ds.js?v=13"></script>
+<script src="/static/js/ds.js?v=14"></script>
 </body>
 </html>

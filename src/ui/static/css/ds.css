@@ -298,6 +298,11 @@
   .picker__row { display: grid; gap: var(--space-1); font-size: 0.875rem; }
   .picker__row select { width: 100%; min-width: 0; }
   .picker__row.is-set span { font-weight: 700; }
+  .queue__notice { border: var(--bw-2) solid var(--ink); background: var(--pop-yellow); color: var(--on-fill); padding: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); }
+  .queue__acts { display: flex; gap: var(--space-1); }
+  .queue__acts .btn { height: 28px; padding: 0 var(--space-2); }
+  #queueTable tr.is-current td { font-weight: 700; }
+  #queueTable tr.is-editing td { background: var(--sheet-hover); }
   .picker__row.is-set span::after { content: " · diatur manual"; font-weight: 400; color: var(--ink-muted); }
   .table td.is-best { font-weight: 700; background: var(--pop-yellow); color: var(--on-fill); }
   .multiples h3 { margin-bottom: var(--space-2); }
