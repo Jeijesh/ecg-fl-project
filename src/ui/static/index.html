@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/css/tokens.css?v=1">
-  <link rel="stylesheet" href="/static/css/ds.css?v=4">
+  <link rel="stylesheet" href="/static/css/ds.css?v=5">
 </head>
 <body>
 
@@ -123,6 +123,7 @@
           <div class="tabs" role="tablist" id="cmpTabs" aria-label="Jenis perbandingan">
             <button type="button" class="tab" role="tab" data-view="acc" aria-selected="true">Akurasi</button>
             <button type="button" class="tab" role="tab" data-view="delta" aria-selected="false">Selisih</button>
+            <button type="button" class="tab" role="tab" data-view="seed" aria-selected="false">Per seed</button>
             <button type="button" class="tab" role="tab" data-view="client" aria-selected="false">Per client</button>
             <button type="button" class="tab" role="tab" data-view="time" aria-selected="false">Waktu</button>
             <button type="button" class="tab" role="tab" data-view="comm" aria-selected="false">Data</button>
@@ -145,6 +146,7 @@
         <div class="chart" id="cmpChartWrap"><canvas id="cmpChart" role="img" aria-label="Perbandingan metode"></canvas></div>
         <div class="multiples" id="cmpMultiples" hidden></div>
         <div id="cmpHeat" hidden></div>
+        <div class="table-wrap" id="cmpSeed" hidden></div>
         <div class="empty" id="cmpEmpty" hidden><strong>Belum ada run selesai dengan data uji.</strong><span>Jalankan eksperimen dengan split per pasien; hasilnya muncul di sini otomatis.</span><button type="button" class="btn btn--primary" data-open-sheet>Mulai run</button></div>
         <p class="small muted chart__note" id="cmpNote"></p>
       </div>
@@ -241,6 +243,6 @@
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-<script src="/static/js/ds.js?v=7"></script>
+<script src="/static/js/ds.js?v=9"></script>
 </body>
 </html>

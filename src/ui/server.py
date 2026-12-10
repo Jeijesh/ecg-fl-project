@@ -139,6 +139,26 @@ def _analysis_label(r, cfg):
     return label
 
 
+SELECTION_FILE = rs.RESULTS_DIR / "analysis_selection.json"
+
+
+def _load_selection():
+    """Pilihan manual run per (metode, seed) untuk analysis: {"scaffold|42": "<run_id>" | "none"}.
+    Tanpa entri = otomatis (run terbaru). Disimpan di results/ agar tetap ada setelah restart."""
+    try:
+        d = json.loads(SELECTION_FILE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_selection(sel):
+    SELECTION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SELECTION_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(sel, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.replace(SELECTION_FILE)
+
+
 def build_analysis(seeds=None, rounds=None, width=None, methods_sel=None, complete=True):
     """Ringkasan antar-run untuk tab Bandingkan.
     Round terbaik dipilih dari Macro-F1 VALIDASI; yang dilaporkan adalah metrik UJI pada round itu.
@@ -172,11 +192,34 @@ def build_analysis(seeds=None, rounds=None, width=None, methods_sel=None, comple
         pool = [p for p in pool if p[0] in methods_sel]
     if seeds:
         pool = [p for p in pool if p[1] in seeds]
-    # satu run per (metode, seed): yang terbaru
-    latest = {}
+    # satu run per (metode, seed): pilihan manual bila ada, selain itu yang terbaru
+    sel = _load_selection()
+    groups = {}
     for p in sorted(pool, key=lambda p: p[4].get("started_at") or 0):
-        latest[(p[0], p[1])] = p
-    pool = list(latest.values())
+        groups.setdefault((p[0], p[1]), []).append(p)
+    candidates = []
+    chosen = []
+    for (label, seed), ps in groups.items():
+        want = sel.get(f"{label}|{seed}")
+        ids = [p[4]["run_id"] for p in ps]
+        if want == "none":
+            pick, mode = None, "none"
+        elif want in ids:
+            pick, mode = ps[ids.index(want)], "manual"
+        else:
+            pick, mode = ps[-1], "auto"
+        if pick is not None:
+            chosen.append(pick)
+        candidates.append({
+            "label": label, "seed": seed, "mode": mode,
+            "chosen": pick[4]["run_id"] if pick else None,
+            "runs": [{
+                "run_id": p[4]["run_id"], "started_at": p[4].get("started_at"),
+                "optimizer": p[5].get("optimizer"), "lr": p[5].get("learning_rate"),
+                "test_f1": max(p[6], key=lambda rd: rd["global"].get("f1_macro") or -1.0)["global"].get("test_f1_macro"),
+            } for p in reversed(ps)],
+        })
+    pool = chosen
     dropped = []
     if complete and pool:
         by_m = {}
@@ -254,7 +297,8 @@ def build_analysis(seeds=None, rounds=None, width=None, methods_sel=None, comple
     used = sorted({e["seed"] for v in methods.values() for e in v if e["seed"] is not None})
     return {"order": list(out.keys()), "methods": out,
             "filters": {"width": width, "rounds": rounds, "seeds": used, "complete": bool(complete), "dropped_seeds": dropped},
-            "available": {"widths": widths, "rounds": rounds_av, "seeds": seeds_av, "methods": methods_av}}
+            "available": {"widths": widths, "rounds": rounds_av, "seeds": seeds_av, "methods": methods_av},
+            "candidates": sorted(candidates, key=lambda c: (c["label"], c["seed"] is None, c["seed"] or 0))}
 
 
 def build_benchmark(is_running, active_strat):
@@ -850,6 +894,22 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(b"{}")
+            return
+        elif self.path == "/api/analysis/select":
+            # {"label": "scaffold", "seed": 42, "run_id": "<id>" | "none" | null}; null = kembali otomatis (terbaru)
+            try:
+                d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8") or "{}")
+                key = f"{d['label']}|{d['seed']}"
+            except Exception:
+                self._json({"status": "error", "message": "butuh label dan seed"}, 400)
+                return
+            sel = _load_selection()
+            if d.get("run_id"):
+                sel[key] = str(d["run_id"])
+            else:
+                sel.pop(key, None)
+            _save_selection(sel)
+            self._json({"status": "ok", "selection": sel})
             return
         elif self.path == "/api/experiment/queue":
             content_length = int(self.headers.get("Content-Length", 0))

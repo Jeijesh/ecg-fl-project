@@ -81,6 +81,17 @@ def record_round_end(server_round: int):
         pass
 
 
+DEFAULT_LR_SGD = 0.03   # sama dengan run_all.sh dan dasbor
+
+
+def sgd_lr() -> float:
+    """lr untuk SGD (SCAFFOLD, FedAvg-SGD). Tidak pernah jatuh ke lr Adam 0,001:
+    proses dasbor lama yang belum meneruskan LEARNING_RATE_SGD membuat SCAFFOLD
+    berlatih dengan lr 0,001 dan nyaris tidak belajar (F1 makro ~0,01 setelah 23 round)."""
+    v = os.environ.get("LEARNING_RATE_SGD", "").strip()
+    return float(v) if v else DEFAULT_LR_SGD
+
+
 def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min_fit_clients: int,
                  min_available_clients: int, initial_params, state_keys):
     strategy_name = strategy_name.lower()
@@ -116,7 +127,7 @@ def get_strategy(strategy_name: str, recorder: RunRecorder, num_rounds: int, min
         if strategy_name == "scaffold":
             cfg["optimizer"] = "sgd"   # SCAFFOLD (Karimireddy dkk., 2020) memakai SGD tanpa momentum
         if cfg["optimizer"] == "sgd":
-            cfg["lr"] = float(os.environ.get("LEARNING_RATE_SGD", lr))   # lr Adam terlalu kecil untuk SGD
+            cfg["lr"] = sgd_lr()   # lr Adam terlalu kecil untuk SGD
         if strategy_name == "fedprox":
             cfg["proximal_mu"] = float(os.environ.get("PROXIMAL_MU", 0.01))
         elif strategy_name == "fedbb":
@@ -250,8 +261,7 @@ def run_single_strategy(strategy_name: str, num_rounds: int, server_address: str
     initial_params = ndarrays_to_parameters(initial_ndarrays)
 
     optimizer_used = "sgd" if strategy_name.lower() == "scaffold" else os.environ.get("LOCAL_OPTIMIZER", "adam").lower()
-    lr_used = float(os.environ.get("LEARNING_RATE_SGD", os.environ.get("LEARNING_RATE", 0.001))) \
-        if optimizer_used == "sgd" else float(os.environ.get("LEARNING_RATE", 0.001))
+    lr_used = sgd_lr() if optimizer_used == "sgd" else float(os.environ.get("LEARNING_RATE", 0.001))
     config = {
         "num_rounds": num_rounds,
         "min_clients": min_clients,

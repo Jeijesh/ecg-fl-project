@@ -41,6 +41,7 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
     durs = [r["duration"] for r in rounds if "duration" in r]
     rows.append({
         "method": label, "seed": cfg.get("seed"), "best_round": best["round"],
+        "run_id": m.get("run_id", f.parent.name), "started_at": m.get("started_at") or 0,
         "test_f1": best["global"]["test_f1_macro"], "test_auroc": best["global"]["test_auroc"],
         "test_f1_tuned": best["global"].get("test_f1_macro_tuned"),
         "clients": {k: v.get("test_f1_macro") for k, v in best["clients"].items()},
@@ -51,9 +52,23 @@ for f in sorted(runs_dir.glob("*/metrics.json")):
 if skipped:
     print(f"(dilewati {skipped} run tanpa metrik uji)\n")
 
+# Satu run per (metode, seed): pilihan dasbor (results/analysis_selection.json) bila ada, selain itu yang terbaru.
+sel_file = runs_dir.parent / "analysis_selection.json"
+sel = json.loads(sel_file.read_text()) if sel_file.exists() else {}
 by = defaultdict(dict)
-for r in rows:
+for r in sorted(rows, key=lambda r: r["started_at"]):
+    want = sel.get(f"{r['method']}|{r['seed']}")
+    if want == "none":
+        continue
+    cur = by[r["method"]].get(r["seed"])
+    if want and cur is not None and cur["run_id"] == want:
+        continue   # run yang dipin sudah terpilih, jangan ditimpa run yang lebih baru
+    if want and r["run_id"] != want and any(x["run_id"] == want for x in rows):
+        continue   # ada run yang dipin untuk sel ini; run lain diabaikan
     by[r["method"]][r["seed"]] = r
+by = defaultdict(dict, {k: v for k, v in by.items() if v})
+if sel:
+    print(f"(pilihan run dari {sel_file.name}: {len(sel)} sel diatur manual)\n")
 
 
 def ms(v):

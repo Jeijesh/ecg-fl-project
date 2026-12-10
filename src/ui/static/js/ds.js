@@ -333,7 +333,7 @@
   }
   function renderCompare() {
     const A = S.analysis; if (!A) return; const keys = A.order || [];
-    const empty = !keys.length; $('#cmpEmpty').hidden = !empty; $('#cmpChartWrap').hidden = empty || ['client', 'class'].includes(S.cmpView);
+    const empty = !keys.length; $('#cmpEmpty').hidden = !empty; $('#cmpChartWrap').hidden = empty || ['client', 'class', 'seed'].includes(S.cmpView); $('#cmpSeed').hidden = empty || S.cmpView !== 'seed';
     $('#cmpMultiples').hidden = empty || S.cmpView !== 'client'; $('#cmpHeat').hidden = empty || S.cmpView !== 'class'; $('#cmpMethod').hidden = empty || S.cmpView !== 'class';
     if (empty) { $('#cmpNote').textContent = ''; $('#cmpSource').textContent = ''; return; }
     const M = A.methods; const au = S.cf.metric === 'auroc'; const MN = au ? 'AUROC' : 'Macro-F1';
@@ -367,9 +367,65 @@
       $('#cmpNote').textContent = v === 'time' ? 'Rata-rata durasi satu round, dalam detik.' : '1 MiB = 1.048.576 byte. FedBN lebih kecil (tanpa BatchNorm); SCAFFOLD sekitar dua kali lipat.';
       if (!items.length) { killChart('cmp'); $('#cmpNote').textContent = 'Belum ada data pada run yang selesai.'; return; }
       hbar('#cmpChart', items, { x: { min: 0, max: mx }, xTitle: v === 'time' ? 'Detik per round' : 'MiB per round', ref: (() => { const f = items.find((i) => i.key === 'fedavg'); return f ? f.value : null; })(), tip: (i) => [i.label, i.text] });
-    } else if (v === 'client') { renderMultiples(keys, M); }
+    } else if (v === 'seed') { renderSeedTable(keys, M, au, MN); }
+    else if (v === 'client') { renderMultiples(keys, M); }
     else if (v === 'class') { renderHeat(keys); }
     $('#cmpChart').setAttribute('aria-label', $('#cmpTitle').textContent);
+  }
+  /* Tabel metode x seed: nilai tiap seed, rata-rata ± SD, dan selisih BERPASANGAN terhadap FedAvg
+     (seed yang sama dikurangkan dulu, baru dirata-rata) beserta jumlah seed yang menang. */
+  function renderSeedTable(keys, M, au, MN) {
+    const val = (k) => { const m = M[k]; const arr = (au ? m.test_auroc_by_seed : m.test_f1_by_seed) || []; const o = {}; (m.seeds || []).forEach((s, i) => { o[s] = arr[i]; }); return o; };
+    const stat = (xs) => { const z = xs.filter((x) => x != null); if (!z.length) return [null, null, 0]; const mu = z.reduce((a, b) => a + b, 0) / z.length; const sd = z.length > 1 ? Math.sqrt(z.reduce((a, b) => a + (b - mu) ** 2, 0) / (z.length - 1)) : null; return [mu, sd, z.length]; };
+    const seeds = [...new Set(keys.flatMap((k) => M[k].seeds || []))].filter((s) => s != null).sort((a, b) => a - b);
+    const fa = M.fedavg ? val('fedavg') : null;
+    const rows = keys.map((k) => {
+      const v = val(k); const [mu, sd] = stat(seeds.map((s) => v[s]));
+      let d = null;
+      if (fa && k !== 'fedavg') { const ps = seeds.filter((s) => v[s] != null && fa[s] != null); const ds = ps.map((s) => v[s] - fa[s]); const [dm, dsd, n] = stat(ds); d = { dm, dsd, n, win: ds.filter((x) => x > 0).length }; }
+      return { k, v, mu, sd, d };
+    }).filter((r) => r.mu != null).sort((a, b) => b.mu - a.mu);
+    const best = {}; seeds.forEach((s) => { best[s] = Math.max(...rows.map((r) => (r.v[s] == null ? -Infinity : r.v[s]))); });
+    const bestMu = rows.length ? rows[0].mu : null;
+    $('#cmpTitle').textContent = `${MN} uji tiap seed dan rata-ratanya`;
+    $('#cmpNote').textContent = 'Kuning = nilai tertinggi di kolom itu. Selisih vs FedAvg dihitung berpasangan: tiap seed dikurangi FedAvg pada seed yang sama, lalu dirata-rata (± SD antar seed). "Menang" = jumlah seed yang lebih tinggi daripada FedAvg.';
+    const cell = (x, isBest) => `<td class="r${isBest ? ' is-best' : ''}">${nf(x, 3)}</td>`;
+    let h = `<table class="table" aria-label="${MN} per seed"><thead><tr><th>Metode</th>${seeds.map((s) => `<th class="r">Seed ${s}</th>`).join('')}<th class="r">Rata-rata ± SD</th><th class="r">Selisih vs FedAvg</th><th class="r">Menang</th></tr></thead><tbody>`;
+    rows.forEach((r) => {
+      const dTxt = r.k === 'fedavg' ? 'acuan' : r.d && r.d.n ? `${sgn(r.d.dm)}${r.d.dsd != null ? ' ± ' + nf(r.d.dsd, 3) : ''}` : '—';
+      const wTxt = r.k === 'fedavg' ? '—' : r.d && r.d.n ? `${r.d.win}/${r.d.n}` : '—';
+      h += `<tr><td>${nameOf(r.k)}</td>${seeds.map((s) => cell(r.v[s], r.v[s] != null && r.v[s] === best[s])).join('')}<td class="r${r.mu === bestMu ? ' is-best' : ''}">${nf(r.mu, 3)}${r.sd != null ? ' ± ' + nf(r.sd, 3) : ''}</td><td class="r">${dTxt}</td><td class="r">${wTxt}</td></tr>`;
+    });
+    $('#cmpSeed').innerHTML = (rows.length ? h + '</tbody></table>' : `<p class="small muted">Belum ada nilai ${MN} pada run yang cocok dengan filter.</p>`) + runPicker();
+  }
+  /* Pemilih run per (metode, seed): otomatis = run terbaru; bisa dipin ke run tertentu atau dikecualikan.
+     Disimpan di server (results/analysis_selection.json), jadi berlaku di semua browser. */
+  function runPicker() {
+    const C = (S.analysis && S.analysis.candidates) || []; if (!C.length) return '';
+    const when = (t) => (t ? new Date(t * 1000).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+    const lr = (r) => (r.lr != null ? `lr ${r.lr}${r.optimizer ? ' ' + r.optimizer : ''}` : '');
+    const multi = C.filter((c) => c.runs.length > 1 || c.mode !== 'auto').length;
+    let h = `<details class="picker"${S.pickerOpen ? ' open' : ''}><summary>Pilih run yang dipakai tiap seed <span class="muted">(${multi} sel punya lebih dari satu run atau sudah diatur)</span></summary><div class="picker__grid">`;
+    C.forEach((c) => {
+      const cur = c.mode === 'auto' ? '' : c.mode === 'none' ? 'none' : c.chosen;
+      const latest = c.runs[0];
+      const opt = (v, t) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`;
+      h += `<label class="picker__row${c.mode !== 'auto' ? ' is-set' : ''}"><span>${nameOf(c.label)} · seed ${c.seed ?? '—'}</span><select class="input" data-pick="${c.label}|${c.seed}">`
+        + opt('', `Otomatis: terbaru (${latest.run_id})`)
+        + c.runs.map((r) => opt(r.run_id, `${lr(r)} · F1 ${nf(r.test_f1, 3)} · ${r.run_id} · ${when(r.started_at)}`)).join('')
+        + opt('none', 'Jangan dipakai') + '</select></label>';
+    });
+    return h + '</div><p class="small muted">Pilihan disimpan di server dan langsung dipakai semua tab Bandingkan. "Jangan dipakai" membuang sel itu; dengan "Seed lengkap saja", seed tersebut ikut terbuang untuk semua metode.</p></details>';
+  }
+  async function pickRun(e) {
+    const el = e.target.closest('[data-pick]'); if (!el) return;
+    const [label, seed] = el.dataset.pick.split('|'); S.pickerOpen = true; el.disabled = true;
+    try {
+      const r = await fetch('/api/analysis/select', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, seed: seed === 'null' ? null : Number(seed), run_id: el.value || null }) });
+      if (!r.ok) throw new Error((await r.json()).message || r.status);
+      toast('Pilihan run disimpan', `${nameOf(label)} · seed ${seed}: ${el.value === 'none' ? 'tidak dipakai' : el.value || 'otomatis (terbaru)'}`);
+    } catch (err) { toast('Gagal menyimpan pilihan', String(err.message || err)); }
+    loadAnalysis();
   }
   function renderMultiples(keys, M) {
     $('#cmpTitle').textContent = 'Client mana yang tertinggal'; $('#cmpNote').textContent = 'Macro-F1 uji per client dengan skala sama (0 sampai 1). Bentuk penanda berbeda tiap client.';
@@ -483,6 +539,7 @@
     tabs('#dataTabs', 'client', (k) => renderData(k));
     tabs('#logTabs', 'src', (s) => { S.logSrc = s; loadLog(); });
     $('#cmpMethod').addEventListener('change', renderCompare); bindFilters();
+    $('#cmpSeed').addEventListener('change', pickRun); $('#cmpSeed').addEventListener('toggle', (e) => { if (e.target.matches('.picker')) S.pickerOpen = e.target.open; }, true);
     $('#btnCurveTable').addEventListener('click', () => { const w = $('#curveTableWrap'); w.hidden = !w.hidden; $('#curveWrap').hidden = !w.hidden; $('#btnCurveTable').textContent = w.hidden ? 'Lihat tabel' : 'Lihat grafik'; renderCurve(); });
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));

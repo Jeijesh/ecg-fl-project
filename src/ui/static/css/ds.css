@@ -292,6 +292,13 @@
   #panelCurve .panel__body { flex: 1; display: flex; flex-direction: column; }
   #panelCurve .chart { flex: 1; min-height: 320px; }
   .tip__title { display: block; }
+  .picker { margin-top: var(--space-4); border: var(--bw-2) solid var(--ink); padding: var(--space-2) var(--space-3); }
+  .picker summary { cursor: pointer; font: var(--text-label); letter-spacing: 0.04em; padding: var(--space-1) 0; }
+  .picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
+  .picker__row { display: grid; gap: var(--space-1); font-size: 0.875rem; }
+  .picker__row select { width: 100%; min-width: 0; }
+  .picker__row.is-set span { font-weight: 700; }
+  .picker__row.is-set span::after { content: " · diatur manual"; font-weight: 400; color: var(--ink-muted); }
   .table td.is-best { font-weight: 700; background: var(--pop-yellow); color: var(--on-fill); }
   .multiples h3 { margin-bottom: var(--space-2); }
   .about-card p { color: inherit; }
