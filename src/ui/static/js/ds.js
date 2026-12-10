@@ -312,7 +312,7 @@
     S.analysis = null; killChart('cmp');
     ['#cmpFilters', '#cmpChartWrap', '#cmpMultiples', '#cmpHeat', '#cmpSeed'].forEach((sel) => { $(sel).hidden = true; });
     const box = $('#cmpEmpty'); box.hidden = false; box.classList.add('is-stale');
-    box.innerHTML = `<strong>Server dasbor masih versi lama (HTTP ${code}).</strong><span>Halaman sudah baru, tetapi proses server dasbor di VM1 belum di-restart sejak pembaruan. Bandingkan, filter, dan pemilih run aktif setelah restart. Restart menghentikan run yang sedang berjalan, jadi lakukan saat tidak ada run.</span><code>docker compose up -d dashboard</code>`;
+    box.innerHTML = `<strong>Server dasbor masih versi lama (HTTP ${code}).</strong><span>Halaman sudah baru, tetapi proses server dasbor di VM1 belum di-restart sejak pembaruan. Bandingkan, filter, dan pemilih run aktif setelah restart. Restart menghentikan run yang sedang berjalan, jadi lakukan saat tidak ada run.</span><code>docker compose restart dashboard</code>`;
     $('#cmpTitle').textContent = 'Perbandingan belum tersedia'; $('#cmpNote').textContent = ''; $('#cmpSource').textContent = '';
   }
   function renderFilters() {
@@ -552,7 +552,12 @@
     if (S.queue) renderQueue(S.queue, true);
   }
   async function queueAct(action, extra) {
-    try { const r = await fetch('/api/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) }); const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status); renderQueue(j.queue, true); return j; }
+    try {
+      const r = await fetch('/api/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) });
+      const j = await r.json().catch(() => null);
+      if (!j) throw new Error(r.status === 404 ? 'server dasbor di VM1 belum di-restart sejak pembaruan (jalankan: docker compose restart dashboard)' : `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(j.message || r.status); renderQueue(j.queue, true); return j;
+    }
     catch (err) { toast('Antrean gagal diubah', String(err.message || err)); return null; }
   }
   async function enqueue() {
@@ -567,7 +572,16 @@
     fillForm(it.params); openSheet(true); setEditMode(id);
   }
   function renderQueue(q, force) {
-    if (!q || !$('#queueRows')) return; const sig = JSON.stringify(q) + (S.editQ || '');
+    if (!$('#queueRows')) return;
+    if (!q || !Array.isArray(q.items)) {   // server dasbor lama mengirim queue berupa list (atau tidak sama sekali)
+      if (S.queueSig === 'stale') return; S.queueSig = 'stale'; S.queue = null;
+      $('#queueDesc').textContent = 'Antrean belum aktif: server dasbor di VM1 masih versi lama.';
+      const n = $('#queueNotice'); n.hidden = false; n.textContent = 'Restart server dasbor saat tidak ada run: cd /opt/ecg-fl-project && docker compose restart dashboard';
+      $('#queueRows').innerHTML = '<tr><td colspan="9" class="muted">Tidak tersedia sampai server dasbor di-restart.</td></tr>';
+      ['#btnQueuePause', '#btnQueueClear', '#btnQueueAdd', '#btnEnqueue'].forEach((x) => { $(x).disabled = true; }); return;
+    }
+    ['#btnQueueAdd', '#btnEnqueue'].forEach((x) => { $(x).disabled = false; });
+    const sig = JSON.stringify(q) + (S.editQ || '');
     if (!force && sig === S.queueSig) return; S.queue = q; S.queueSig = sig;
     const items = q.items || [], cur = q.current, running = Boolean(S.status && S.status.is_running);
     $('#btnQueuePause').textContent = q.paused ? 'Lanjutkan' : 'Jeda'; $('#btnQueuePause').disabled = !items.length && !q.paused; $('#btnQueueClear').disabled = !items.length;
