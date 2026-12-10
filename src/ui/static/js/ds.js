@@ -140,23 +140,27 @@
   const bestOf = (arr, low = false) => { let bi = -1, bv = null; (arr || []).forEach((v, i) => { if (v == null) return; if (bv == null || (low ? v < bv : v > bv)) { bv = v; bi = i; } }); return [bi, bv]; };
 
   function renderHero(d) {
-    const running = Boolean(d.is_running); const cur = d.current_round || 0; const total = d.total_rounds || 40;
+    // Tidak ada run berjalan -> penghitung kembali ke 0 / 0; ringkasan run terakhir pindah ke teks fase.
+    const running = Boolean(d.is_running); const lastCur = d.current_round || 0; const lastTotal = d.total_rounds || 0;
+    const cur = running ? lastCur : 0; const total = running ? (lastTotal || 30) : 0;
     const strat = (d.strategy || '').toLowerCase();
     $('#heroRound').textContent = `Round ${cur} / ${total}`;
-    const badge = $('#heroBadge'); const done = !running && cur > 0 && cur >= total;
-    badge.className = 'badge ' + (running ? 'badge--run' : done ? 'badge--ok' : 'badge--idle');
-    $('#heroBadgeText').textContent = running ? 'Berjalan' : done ? 'Selesai' : 'Standby';
+    const badge = $('#heroBadge');
+    badge.className = 'badge ' + (running ? 'badge--run' : 'badge--idle');
+    $('#heroBadgeText').textContent = running ? 'Berjalan' : 'Standby';
     const bm = d.batch_methods || []; const bIdx = d.batch_index; const bTot = d.batch_total || bm.length; const multiSeed = (d.batch_seeds || []).length > 1;
-    $('#heroMethod').textContent = strat ? nameOf(strat) + (running && bTot > 1 && bIdx ? ` · ${multiSeed ? 'run' : 'metode'} ${bIdx}/${bTot}${multiSeed && d.batch_seed != null ? ` · seed ${d.batch_seed}` : ''}` : '') : '—';
-    $('#heroPhase').textContent = running ? (d.phase || '') : '';
+    $('#heroMethod').textContent = !running ? '' : strat ? nameOf(strat) + (bTot > 1 && bIdx ? ` · ${multiSeed ? 'run' : 'metode'} ${bIdx}/${bTot}${multiSeed && d.batch_seed != null ? ` · seed ${d.batch_seed}` : ''}` : '') : '—';
+    $('#heroPhase').textContent = running ? (d.phase || '') : strat && lastCur > 0
+      ? `Run terakhir: ${nameOf(strat)} ${lastTotal && lastCur >= lastTotal ? 'selesai' : 'berhenti di round'} ${lastCur}/${lastTotal || '—'}` : 'Belum ada run berjalan';
 
     const m = d.metrics || {}; const [bi, bv] = bestOf(m.f1_macro);
-    const rounds = $('#rounds'); rounds.style.setProperty('--n', total);
-    if (rounds.children.length !== total) rounds.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
-    const bestRound = bi >= 0 ? (m.rounds || [])[bi] : null;
+    const cells = Math.max(1, total);   // satu sel kosong saat 0 / 0 agar tinggi bilah tetap
+    const rounds = $('#rounds'); rounds.style.setProperty('--n', cells);
+    if (rounds.children.length !== cells) rounds.replaceChildren(...Array.from({ length: cells }, () => document.createElement('i')));
+    const bestRound = running && bi >= 0 ? (m.rounds || [])[bi] : null;
     Array.from(rounds.children).forEach((c, i) => {
       const r = i + 1; let cls = '';
-      if (running ? r < cur : r <= cur) cls = 'is-done';
+      if (running && r < cur) cls = 'is-done';
       if (running && r === cur) cls = 'is-now';
       if (bestRound === r) cls = 'is-best';
       c.className = cls;
@@ -285,8 +289,19 @@
     if (cf.exclSeeds.length && av.seeds) { const s = av.seeds.filter((x) => !cf.exclSeeds.includes(x)); q.set('seeds', s.length ? s.join(',') : '-1'); }
     if (cf.exclMethods.length && av.methods) { const m = av.methods.filter((x) => !cf.exclMethods.includes(x)); q.set('methods', m.length ? m.join(',') : '-'); }
     q.set('complete', cf.complete ? '1' : '0');
-    try { S.analysis = await (await fetch('/api/analysis?' + q)).json(); } catch (e) { return; }
+    let r; try { r = await fetch('/api/analysis?' + q); } catch (e) { return; }
+    if (!r.ok) { staleServer(r.status); return; }   // proses dasbor lama (belum di-restart) menolak query filter
+    try { S.analysis = await r.json(); } catch (e) { return; }
+    $('#cmpEmpty').classList.remove('is-stale');
     renderFilters(); renderCompare();
+  }
+  /* Server dasbor masih kode lama: jangan tampilkan angka yang mungkin tercampur run uji, beri tahu cara memperbaikinya. */
+  function staleServer(code) {
+    S.analysis = null; killChart('cmp');
+    ['#cmpFilters', '#cmpChartWrap', '#cmpMultiples', '#cmpHeat', '#cmpSeed'].forEach((sel) => { $(sel).hidden = true; });
+    const box = $('#cmpEmpty'); box.hidden = false; box.classList.add('is-stale');
+    box.innerHTML = `<strong>Server dasbor masih versi lama (HTTP ${code}).</strong><span>Halaman sudah baru, tetapi proses server dasbor di VM1 belum di-restart sejak pembaruan. Bandingkan, filter, dan pemilih run aktif setelah restart. Restart menghentikan run yang sedang berjalan, jadi lakukan saat tidak ada run.</span><code>docker compose up -d dashboard</code>`;
+    $('#cmpTitle').textContent = 'Perbandingan belum tersedia'; $('#cmpNote').textContent = ''; $('#cmpSource').textContent = '';
   }
   function renderFilters() {
     const A = S.analysis; const av = A.available || {}; const f = A.filters || {}; const cf = S.cf;
