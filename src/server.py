@@ -357,20 +357,28 @@ def main():
     else:
         strategies = None
 
-    if strategies:
-        strat_names = " -> ".join([s.upper() for s in strategies])
-        print(f"\n🚀 [BENCHMARK MULTI-STRATEGI] Menjalankan {len(strategies)} Algoritma Sesuai Urutan:")
-        print(f"   Urutan Eksekusi: {strat_names} (Masing-masing {args.rounds} Rounds)")
-        for idx, s in enumerate(strategies):
-            run_single_strategy(s, args.rounds, server_address, args.min_clients)
-            if idx < len(strategies) - 1:
-                next_strat = strategies[idx + 1]
-                print(f"\n⏸️ Menunggu 6 detik untuk pelepasan socket gRPC sebelum memulai {next_strat.upper()}...", flush=True)
-                time.sleep(6)
-        print(f"🎉 SELURUH EKSPERIMEN ({strat_names}) SELESAI!\n")
-    else:
-        run_single_strategy(args.strategy, args.rounds, server_address, args.min_clients)
+    if not strategies:
+        strategies = [args.strategy.strip().lower()]
 
+    # Ulangan dengan seed berbeda: SEEDS="42,43,44" -> semua metode seed 42, lalu seed 43, dst.
+    # (urutan seed-dulu agar set seed lengkap untuk semua metode terkumpul lebih awal)
+    seeds = [int(x) for x in os.environ.get("SEEDS", "").split(",") if x.strip()] or [int(os.environ.get("SEED", 42))]
+    sessions = [(sd, st) for sd in seeds for st in strategies]
+    strat_names = " -> ".join([s.upper() for s in strategies])
+    if len(sessions) > 1:
+        print(f"\n🚀 [BENCHMARK MULTI-STRATEGI] Menjalankan {len(sessions)} sesi: {strat_names} "
+              f"x seed {', '.join(map(str, seeds))} (masing-masing {args.rounds} round)")
+    for idx, (sd, st) in enumerate(sessions):
+        os.environ["SEED"] = str(sd)   # dibaca run_single_strategy dan fit_config
+        if len(sessions) > 1:
+            print(f"\n▶️ Sesi {idx + 1}/{len(sessions)}: {st.upper()} · seed {sd}", flush=True)
+        run_single_strategy(st, args.rounds, server_address, args.min_clients)
+        if idx < len(sessions) - 1:
+            nsd, nst = sessions[idx + 1]
+            print(f"\n⏸️ Menunggu 6 detik untuk pelepasan socket gRPC sebelum memulai {nst.upper()} · seed {nsd}...", flush=True)
+            time.sleep(6)
+    if len(sessions) > 1:
+        print(f"🎉 SELURUH EKSPERIMEN ({strat_names} x {len(seeds)} seed) SELESAI!\n")
 
 if __name__ == "__main__":
     main()

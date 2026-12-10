@@ -146,8 +146,8 @@
     const badge = $('#heroBadge'); const done = !running && cur > 0 && cur >= total;
     badge.className = 'badge ' + (running ? 'badge--run' : done ? 'badge--ok' : 'badge--idle');
     $('#heroBadgeText').textContent = running ? 'Berjalan' : done ? 'Selesai' : 'Standby';
-    const bm = d.batch_methods || []; const bIdx = d.batch_index;
-    $('#heroMethod').textContent = strat ? nameOf(strat) + (running && bm.length > 1 && bIdx ? ` · metode ${bIdx}/${bm.length}` : '') : '—';
+    const bm = d.batch_methods || []; const bIdx = d.batch_index; const bTot = d.batch_total || bm.length; const multiSeed = (d.batch_seeds || []).length > 1;
+    $('#heroMethod').textContent = strat ? nameOf(strat) + (running && bTot > 1 && bIdx ? ` · ${multiSeed ? 'run' : 'metode'} ${bIdx}/${bTot}${multiSeed && d.batch_seed != null ? ` · seed ${d.batch_seed}` : ''}` : '') : '—';
     $('#heroPhase').textContent = running ? (d.phase || '') : '';
 
     const m = d.metrics || {}; const [bi, bv] = bestOf(m.f1_macro);
@@ -482,11 +482,17 @@
   /* ============ SHEET KONTROL ============ */
   const sheet = $('#sheet'), scrim = $('#scrim');
   function openSheet(open) { sheet.classList.toggle('is-open', open); scrim.classList.toggle('is-open', open); sheet.setAttribute('aria-hidden', String(!open)); if (open) $('#fStrategy').focus(); }
-  function syncFields() { const s = $('#fStrategy').value; $$('[data-for]', sheet).forEach((f) => { f.hidden = !(s === f.dataset.for || s === 'all'); }); }
+  function syncFields() { const s = $('#fStrategy').value; $$('[data-for]', sheet).forEach((f) => { f.hidden = !(s === f.dataset.for || s === 'all'); }); seedInfo(); }
+  /* Ringkasan ulangan: seed yang akan dijalankan dan jumlah run (seed x metode, urutan seed dulu) */
+  function seedInfo() {
+    const f = $('#runForm'); const s0 = Number(f.elements.seed.value) || 0; const n = Math.max(1, Math.min(10, Number(f.elements.repeats.value) || 1));
+    const m = $('#fStrategy').value === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1; const seeds = Array.from({ length: n }, (_, i) => s0 + i);
+    $('#fSeedInfo').textContent = n > 1 || m > 1 ? `Seed: ${seeds.join(', ')} · total ${n * m} run${m > 1 ? ` (${m} metode × ${n} seed; semua metode seed ${s0} dulu, lalu seed berikutnya)` : ''}. Setup lain sama persis.` : '';
+  }
   async function startRun(e) {
     e.preventDefault(); const f = new FormData($('#runForm')); const num = (k) => Number(f.get(k));
-    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
-    try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round`); poll(); }
+    const payload = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), repeats: num('repeats') || 1, optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round${payload.repeats > 1 ? ` · ${payload.repeats} seed` : ''}`); poll(); }
     catch (err) { toast('Run gagal dimulai', String(err.message || err)); }
   }
 
@@ -544,7 +550,7 @@
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));
     addEventListener('keydown', (e) => { if (e.key === 'Escape') openSheet(false); });
-    $('#fStrategy').addEventListener('change', syncFields); syncFields(); $('#runForm').addEventListener('submit', startRun);
+    $('#fStrategy').addEventListener('change', syncFields); $('#runForm').addEventListener('input', (e) => { if (['seed', 'repeats'].includes(e.target.name)) seedInfo(); }); $('#runForm').addEventListener('reset', () => setTimeout(syncFields)); syncFields(); $('#runForm').addEventListener('submit', startRun);
     $('#btnStop').addEventListener('click', async () => { if (confirm('Hentikan run yang sedang berjalan?')) { await fetch('/api/experiment/stop', { method: 'POST' }); toast('Run dihentikan'); poll(); } });
     $('#btnReset').addEventListener('click', async () => { if (confirm('Reset konfigurasi dan status run?')) { await fetch('/api/experiment/reset', { method: 'POST' }); toast('Konfigurasi di-reset'); poll(); } });
     $('#logHead').addEventListener('click', () => toggleLog(!$('#logbar').classList.contains('is-open')));

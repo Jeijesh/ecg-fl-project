@@ -704,6 +704,17 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             params = json.loads(body.decode("utf-8")) if body else {}
 
             pm.config.update(params)
+            # Ulangan seed: "seeds" eksplisit, atau "repeats" = N seed berurutan mulai dari "seed".
+            try:
+                if params.get("seeds"):
+                    seeds = [int(x) for x in params["seeds"]]
+                else:
+                    base_seed = int(pm.config.get("seed", 42))
+                    seeds = [base_seed + i for i in range(max(1, min(10, int(params.get("repeats") or 1))))]
+            except (TypeError, ValueError):
+                seeds = [int(pm.config.get("seed", 42))]
+            pm.config["seeds"] = seeds
+            pm.config["seed"] = seeds[0]
 
             names = _strategy_list(pm.config.get("strategy", "fedbn"))
             bad = [s for s in names if s != "all" and s not in STRATEGY_INFO]
@@ -787,6 +798,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             env["LOCAL_OPTIMIZER"] = str(pm.config.get("optimizer", "adam"))
             env["MODEL_WIDTH"] = str(int(pm.config.get("base_filters", 64)))   # lebar ResNet1D
             env["SEED"] = str(pm.config.get("seed", 42))        # seed model/urutan batch
+            env["SEEDS"] = ",".join(str(x) for x in pm.config.get("seeds") or [pm.config.get("seed", 42)])
             env["DATA_SPLIT_SEED"] = "42"                        # split data tetap untuk semua run
 
             pm.start_time = time.time()
@@ -1211,14 +1223,20 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             batch = _strategy_list(pm.config.get("strategy"))
             if batch == ["all"]:
                 batch = list(STRATEGY_INFO)
-            methods_left = 0
-            if is_running and active_strat in batch:
-                methods_left = len(batch) - batch.index(active_strat) - 1
+            # Sesi batch = seed x metode (urutan seed-dulu, sama dengan src/server.py)
+            b_seeds = pm.config.get("seeds") or [pm.config.get("seed", 42)]
+            sessions = [(sd, m) for sd in b_seeds for m in batch]
+            active_seed = (active_run or {}).get("config", {}).get("seed") if is_running else None
+            if active_seed not in b_seeds:
+                active_seed = b_seeds[0]
+            sess_idx = sessions.index((active_seed, active_strat)) if (active_seed, active_strat) in sessions else None
+            sessions_left = (len(sessions) - sess_idx - 1) if (is_running and sess_idx is not None) else 0
             batch_eta_seconds = None
             batch_eta_formatted = ""
-            if is_running and methods_left > 0 and avg_sec_per_round > 0:
-                batch_eta_seconds = int(eta_seconds + methods_left * total_rounds * avg_sec_per_round)
-                batch_eta_formatted = f"~{format_duration(batch_eta_seconds)} untuk {methods_left + 1} metode"
+            if is_running and sessions_left > 0 and avg_sec_per_round > 0:
+                batch_eta_seconds = int(eta_seconds + sessions_left * total_rounds * avg_sec_per_round)
+                what = f"{sessions_left + 1} metode" if len(b_seeds) == 1 else f"{sessions_left + 1} run lagi ({len(batch)} metode x {len(b_seeds)} seed)"
+                batch_eta_formatted = f"~{format_duration(batch_eta_seconds)} untuk {what}"
 
             # Benchmark dibangun dari hasil run NYATA di results/runs (bukan data sintetis)
             benchmark_data = build_benchmark(is_running, active_strat)
@@ -1297,7 +1315,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "batch_eta_seconds": batch_eta_seconds,
                 "batch_eta_formatted": batch_eta_formatted,
                 "batch_methods": batch,
-                "batch_index": (batch.index(active_strat) + 1) if active_strat in batch else None,
+                "batch_index": (sess_idx + 1) if sess_idx is not None else None,
+                "batch_total": len(sessions),
+                "batch_seeds": b_seeds,
+                "batch_seed": active_seed,
                 "elapsed_seconds": elapsed_sec,
                 "elapsed_formatted": elapsed_formatted,
                 "speed_formatted": speed_formatted,
