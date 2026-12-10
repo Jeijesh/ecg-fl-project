@@ -21,7 +21,7 @@
   const CLIENTS = { vm2: { name: 'PTB-XL', ds: 'ptbxl', token: '--client-ptbxl', pt: 'circle' }, vm3: { name: 'Chapman-Shaoxing', ds: 'chapman', token: '--client-chapman', pt: 'rect' }, vm4: { name: 'G12EC', ds: 'g12ec', token: '--client-g12ec', pt: 'triangle' } };
   const CLASSES = ['IAVB', 'AF', 'AFL', 'Brady', 'CRBBB', 'IRBBB', 'LAnFB', 'LAD', 'LBBB', 'LQRSV', 'NSIVCB', 'PR', 'PAC', 'PVC', 'LPR', 'LQT', 'QAb', 'RAD', 'SA', 'SB', 'NSR', 'STach', 'TAb', 'TInv'];
 
-  const S = { status: null, analysis: null, metric: 'f1', hidden: new Set(), dim: null, prev: null, charts: {}, hist: { vm1: { cpu: [], ram: [] }, vm2: { cpu: [], ram: [] }, vm3: { cpu: [], ram: [] }, vm4: { cpu: [], ram: [] } }, cmpView: 'acc', logSrc: 'server', histOpen: false, runs: [] };
+  const S = { curveSeed: (() => { try { return localStorage.getItem('ecg_fl_curve_seed') || ''; } catch (e) { return ''; } })(), status: null, analysis: null, metric: 'f1', hidden: new Set(), dim: null, prev: null, charts: {}, hist: { vm1: { cpu: [], ram: [] }, vm2: { cpu: [], ram: [] }, vm3: { cpu: [], ram: [] }, vm4: { cpu: [], ram: [] } }, cmpView: 'acc', logSrc: 'server', histOpen: false, runs: [] };
 
   /* ---------- tema ---------- */
   function setTheme(t) {
@@ -200,10 +200,14 @@
     const M = METRIC[S.metric]; const strats = (d.strategy_comparison || {}).strategies || {};
     let maxLen = 0; const series = [];
     CURVE_METHODS.forEach((m) => { const arr = (strats[m] || {})[M.key] || []; if (arr.some((v) => v != null)) { series.push({ m, arr, rounds: strats[m].rounds || [] }); maxLen = Math.max(maxLen, arr.length); } });
-    const wrap = $('#curveWrap'); const has = series.length > 0;
+    const wrap = $('#curveWrap'); const has = series.length > 0; curveSeedOptions(d.strategy_comparison || {});
     $('#curveTitle').textContent = M.title;
     $('#curveDesc').textContent = has ? `Satu garis per metode, round terbaik ditandai lingkaran penuh` : 'Belum ada round yang selesai';
-    $('#curveSource').textContent = has ? 'Run yang sedang berjalan atau run utama terbaru tiap metode, data validasi' : '';
+    const sc = d.strategy_comparison || {}; const off = CURVE_METHODS.filter((m) => (strats[m] || {}).mode === 'none').map(nameOf);
+    const lv = CURVE_METHODS.filter((m) => (strats[m] || {}).mode === 'live').map(nameOf);
+    $('#curveSource').textContent = sc.seed == null
+      ? (has ? 'Run yang sedang berjalan atau run utama terbaru tiap metode, data validasi' : '')
+      : `Seed ${sc.seed}: run sesuai pilihan di Bandingkan › Per seed (otomatis = terbaru)${lv.length ? ` · sedang berjalan: ${lv.join(', ')}` : ''}${off.length ? ` · tidak dipakai: ${off.join(', ')}` : ''}, data validasi`;
     $('#curveNote').textContent = has ? 'Garis putus-putus vertikal menandai round terbaik metode yang sedang berjalan.' : 'Mulai run untuk melihat kurvanya.';
     if (!has) { killChart('curve'); wrap.replaceChildren(Object.assign(document.createElement('canvas'), { id: 'curveChart' })); return; }
     if (!$('#curveChart')) wrap.replaceChildren(Object.assign(document.createElement('canvas'), { id: 'curveChart' }));
@@ -226,6 +230,14 @@
     else { S.charts.curve = new Chart($('#curveChart'), { type: 'line', data: { labels, datasets }, options: opts, plugins: [endLabels, bestLine] }); }
     $('#curveChart').setAttribute('aria-label', `${M.title}: ${series.map((s) => nameOf(s.m)).join(', ')}`);
     if (!$('#curveTableWrap').hidden) renderCurveTable(labels, datasets, M);
+  }
+  /* Pilihan sumber kurva: "Run terbaru" atau seed tertentu (run per metode mengikuti pemilih di Bandingkan). */
+  function curveSeedOptions(sc) {
+    const sel = $('#curveSeed'); const seeds = sc.seeds || []; const cur = S.curveSeed;
+    const want = ['', ...seeds.map(String)]; if (cur !== '' && !want.includes(cur)) want.push(cur);
+    const have = Array.from(sel.options).map((o) => o.value);
+    if (want.join(',') !== have.join(',')) sel.innerHTML = want.map((v) => `<option value="${v}">${v === '' ? 'Run terbaru' : 'Seed ' + v}</option>`).join('');
+    sel.value = cur;
   }
   function renderCurveTable(labels, datasets, M) {
     const w = $('#curveTableWrap'); const vis = datasets.filter((x) => !x.hidden);
@@ -525,7 +537,7 @@
 
   /* ============ POLLING STATUS ============ */
   async function poll() {
-    let d; try { const r = await fetch('/api/status'); if (!r.ok) throw 0; d = await r.json(); } catch (e) { const b = $('#connBadge'); b.className = 'badge badge--fail'; $('#connText').textContent = 'Terputus'; return; }
+    let d; try { const r = await fetch('/api/status' + (S.curveSeed !== '' ? '?curve_seed=' + encodeURIComponent(S.curveSeed) : '')); if (!r.ok) throw 0; d = await r.json(); } catch (e) { const b = $('#connBadge'); b.className = 'badge badge--fail'; $('#connText').textContent = 'Terputus'; return; }
     const prev = S.status; S.status = d; const running = Boolean(d.is_running);
     const b = $('#connBadge'); b.className = 'badge ' + (running ? 'badge--run' : 'badge--ok'); $('#connText').textContent = running ? 'Berjalan' : 'Online';
     $('#btnStop').hidden = !running; $('#btnStart').disabled = running;
@@ -560,7 +572,8 @@
     tabs('#dataTabs', 'client', (k) => renderData(k));
     tabs('#logTabs', 'src', (s) => { S.logSrc = s; loadLog(); });
     $('#cmpMethod').addEventListener('change', renderCompare); bindFilters();
-    $('#cmpSeed').addEventListener('change', pickRun); $('#cmpSeed').addEventListener('toggle', (e) => { if (e.target.matches('.picker')) S.pickerOpen = e.target.open; }, true);
+    $('#cmpSeed').addEventListener('change', pickRun);
+    $('#curveSeed').addEventListener('change', (e) => { S.curveSeed = e.target.value; try { localStorage.setItem('ecg_fl_curve_seed', S.curveSeed); } catch (err) { /* abaikan */ } poll(); }); $('#cmpSeed').addEventListener('toggle', (e) => { if (e.target.matches('.picker')) S.pickerOpen = e.target.open; }, true);
     $('#btnCurveTable').addEventListener('click', () => { const w = $('#curveTableWrap'); w.hidden = !w.hidden; $('#curveWrap').hidden = !w.hidden; $('#btnCurveTable').textContent = w.hidden ? 'Lihat tabel' : 'Lihat grafik'; renderCurve(); });
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));

@@ -383,52 +383,73 @@ def _is_main_eligible(r):
     return cfg.get("label_schema") == "cinc2020-24"
 
 
-def build_strategy_comparison_curves():
+def build_strategy_comparison_curves(seed=None):
     """Kurva per metode untuk tab Pantau.
-    Prioritas: (1) run yang SEDANG berjalan, (2) run utama terbaru (lebar 64, ANALYSIS_NUM_ROUNDS round),
-    (3) run layak terbaru lainnya. Run smoke/uji/skema lama tidak pernah dipakai."""
+    seed=None ("Run terbaru"): (1) run yang SEDANG berjalan, (2) run utama terbaru (lebar 64,
+    ANALYSIS_NUM_ROUNDS round), (3) run layak terbaru lainnya.
+    seed=<int>: run utama seed itu sesuai pilihan di Bandingkan > Per seed (otomatis = terbaru,
+    pin run tertentu, atau "none" = tidak ditampilkan); run berjalan dipakai bila seed-nya sama.
+    Run smoke/uji/skema lama tidak pernah dipakai; varian (FedAvg-SGD, ablasi FedBB) tidak dicampur."""
     runs = rs.list_runs()   # urut started_at
     all_strategies = ["fedavg", "fedprox", "scaffold", "fedbn", "fedbb", "fedsol"]
+    sel = _load_selection() if seed is not None else {}
     curves = {}
     max_round = 1
+    seeds_av = set()
 
     for strat in all_strategies:
-        mine = [r for r in runs if r.get("strategy") == strat and _finished_rounds(r) and _is_main_eligible(r)]
+        mine = [r for r in runs if r.get("strategy") == strat and _finished_rounds(r) and _is_main_eligible(r)
+                and _analysis_label(r, r.get("config", {})) == strat]
         live = [r for r in mine if r.get("status") == "running"]
         main = [r for r in mine if int(r.get("config", {}).get("base_filters", 64)) == 64
                 and int(r.get("config", {}).get("num_rounds") or 0) == ANALYSIS_NUM_ROUNDS]
-        best_run = (live or main or mine or [None])[-1]
+        seeds_av.update(r.get("config", {}).get("seed") for r in main if r.get("config", {}).get("seed") is not None)
+        mode = "latest"
+        if seed is None:
+            best_run = (live or main or mine or [None])[-1]
+        else:
+            live_s = [r for r in live if r.get("config", {}).get("seed") == seed]
+            cands = [r for r in main if r.get("config", {}).get("seed") == seed and r.get("status") == "completed"]
+            want = sel.get(f"{strat}|{seed}")
+            ids = [r["run_id"] for r in cands]
+            if live_s:
+                best_run, mode = live_s[-1], "live"
+            elif want == "none":
+                best_run, mode = None, "none"
+            elif want in ids:
+                best_run, mode = cands[ids.index(want)], "manual"
+            else:
+                best_run, mode = (cands or [None])[-1], "auto"
         if best_run is None:
-            curves[strat] = {"rounds": [], "f1_macro": [], "auroc": [], "val_loss": [], "run_id": None}
+            curves[strat] = {"rounds": [], "f1_macro": [], "auroc": [], "val_loss": [], "run_id": None, "mode": mode}
             continue
         rds = _finished_rounds(best_run)
-        r_nums = []
-        f1_list = []
-        auroc_list = []
-        loss_list = []
+        r_nums, f1_list, auroc_list, loss_list = [], [], [], []
         for rd in rds:
             r_num = rd.get("round", len(r_nums) + 1)
             r_nums.append(r_num)
-            if r_num > max_round:
-                max_round = r_num
+            max_round = max(max_round, r_num)
             g = rd.get("global", {})
             f1_list.append(g.get("f1_macro"))
             auroc_list.append(g.get("auroc"))
             loss_list.append(g.get("val_loss"))
-            
         curves[strat] = {
             "run_id": best_run.get("run_id"),
             "live": best_run.get("status") == "running",
+            "seed": best_run.get("config", {}).get("seed"),
+            "mode": mode,
             "rounds": r_nums,
             "f1_macro": f1_list,
             "auroc": auroc_list,
-            "val_loss": loss_list
+            "val_loss": loss_list,
         }
 
     return {
         "max_round": max_round,
         "rounds": list(range(1, max_round + 1)),
-        "strategies": curves
+        "strategies": curves,
+        "seed": seed,
+        "seeds": sorted(seeds_av),
     }
 
 
@@ -1001,7 +1022,12 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             self.wfile.write(json.dumps(payload, indent=2).encode("utf-8"))
             return
 
-        elif self.path == "/api/status":
+        elif self.path == "/api/status" or self.path.startswith("/api/status?"):
+            try:
+                _cs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("curve_seed", [""])[0]
+                curve_seed = int(_cs) if _cs.strip() else None
+            except ValueError:
+                curve_seed = None
             def is_flower_server_active():
                 if pm.server_process and pm.server_process.poll() is None:
                     return True
@@ -1309,7 +1335,7 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
                 "total_clients": len(KNOWN_CLIENTS),
                 "metrics": metrics_history,
                 "benchmark": benchmark_data,
-                "strategy_comparison": build_strategy_comparison_curves(),
+                "strategy_comparison": build_strategy_comparison_curves(curve_seed),
                 "eta_seconds": eta_seconds,
                 "eta_formatted": eta_formatted,
                 "batch_eta_seconds": batch_eta_seconds,

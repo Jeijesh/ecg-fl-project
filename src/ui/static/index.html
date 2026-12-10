@@ -68,6 +68,7 @@
         <div class="panel__head">
           <div><h2 class="panel__title" id="curveTitle">Macro-F1 validasi per round</h2><p class="panel__desc" id="curveDesc">Satu garis per metode, round terbaik ditandai lingkaran penuh</p></div>
           <div class="panel__actions">
+            <select class="input" id="curveSeed" aria-label="Run yang ditampilkan"><option value="">Run terbaru</option></select>
             <div class="tabs" role="tablist" id="metricTabs" aria-label="Metrik">
               <button type="button" class="tab" role="tab" data-metric="f1" aria-selected="true">Macro-F1</button>
               <button type="button" class="tab" role="tab" data-metric="auroc" aria-selected="false">AUROC</button>
@@ -245,6 +246,6 @@
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-<script src="/static/js/ds.js?v=12"></script>
+<script src="/static/js/ds.js?v=13"></script>
 </body>
 </html>
