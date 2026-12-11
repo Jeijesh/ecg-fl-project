@@ -290,7 +290,7 @@ class ECGFlowerClient(fl.client.NumPyClient):
         # Optimasi RAM: baca & praproses SEKALI ke tensor di RAM, lalu semua epoch/ronde berjalan dari memori
         if not getattr(real_dataset, "use_preprocessed", False):
             real_dataset.cache_in_ram = False  # cache per-worker tidak berguna & boros
-            real_dataset.preload_to_ram(num_workers=min(4, os.cpu_count() or 1))
+            real_dataset.preload_to_ram(num_workers=_effective_cpu_count())
         # Pastikan tensor float32 kontigu
         real_dataset.signals = torch.as_tensor(real_dataset.signals, dtype=torch.float32).contiguous()
         real_dataset.labels = torch.as_tensor(real_dataset.labels, dtype=torch.float32).contiguous()

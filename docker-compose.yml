@@ -26,7 +26,7 @@ x-client: &client
   profiles: ["clients"]
   command: ["python", "-m", "src.client"]
   restart: unless-stopped
-  shm_size: "2gb"
+  shm_size: ${SHM_SIZE:-2gb}
   volumes:
     - ${DATA_DIR_HOST:-./data}:/app/data:ro
     - ./logs:/app/logs

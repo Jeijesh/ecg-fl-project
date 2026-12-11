@@ -22,7 +22,7 @@ fl_strategy: "fedbn" # Opsi: "fedavg", "fedprox", "scaffold", "fedbn", "fedbb", 
 fl_num_rounds: 30
 fl_min_fit_clients: 3
 fl_min_available_clients: 3
-fl_batch_size: 128 # Dioptimalkan untuk VM RAM 8GB (mereduksi jumlah batch & mempercepat training)
+fl_batch_size: 128 # hiperparameter eksperimen (bukan batas hardware); bisa diubah per run di dashboard
 fl_local_epochs: 1 # skripsi memakai 1 epoch lokal per ronde
 fl_learning_rate: 0.001
 
@@ -37,3 +37,8 @@ num_classes: 24 # Multilabel cardiology classes harmonized (misal SNOMED / SCP-E
 docker_network_name: "fl-net"
 # Satu image untuk semua peran (dashboard+server, client, tool data) -> lihat ../Dockerfile
 fl_image_name: "ecg-fl:latest"
+
+# Sumber daya container mengikuti hardware tiap VM (tidak di-hardcode).
+# Thread PyTorch & worker preload otomatis = jumlah core (override: env TORCH_THREADS).
+# shm = 25% RAM VM (min 1 GB); override: -e fl_shm_size=4g
+fl_shm_size: "{{ [((ansible_memtotal_mb | default(8192)) * 0.25) | int, 1024] | max }}m"

@@ -48,7 +48,7 @@
         command: ["python", "-m", "src.client"]
         state: started
         restart_policy: unless-stopped
-        shm_size: "2G"
+        shm_size: "{{ fl_shm_size }}"
         network_mode: "host"
         volumes:
           - "{{ data_dir }}:/app/data/{{ dataset_name }}:ro"
