@@ -1011,6 +1011,10 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             pm.server_process = None
             pm.start_time = None
             pm.round_timestamps = {}
+            try:   # proses sudah mati: run yang masih "running" ditandai interrupted agar status tidak macet
+                rs.mark_stale_running()
+            except Exception:
+                pass
             with open(SERVER_LOG_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[SERVER] Proses pelatihan dihentikan oleh pengguna dari Web UI.\n")
 
@@ -1223,6 +1227,11 @@ class CardioPulseHTTPHandler(SimpleHTTPRequestHandler):
             # Periksa sesi aktif dari results_store
             active_run = None
             try:
+                # Run berstatus "running" padahal proses server sudah mati (mis. VM/dasbor di-restart di tengah run)
+                # harus dibereskan SEBELUM dibaca; kalau tidak, run hantu itu membuat is_running=True selamanya
+                # dan tombol Mulai terkunci.
+                if not is_running:
+                    rs.mark_stale_running()
                 runs = rs.list_runs()
                 cand = ([r for r in runs if r.get("status") == "running"] or runs)[-1] if runs else None
                 if cand:
