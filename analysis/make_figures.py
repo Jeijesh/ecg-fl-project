@@ -71,7 +71,7 @@ def bar_panel(ax, methods, vals, ylabel, nd=None):
 
 
 def panel_label(ax, s):
-    ax.text(-0.02, 1.02, s, transform=ax.transAxes, ha="right", va="bottom", fontsize=10, fontweight="bold")
+    ax.text(0.0, 1.03, s, transform=ax.transAxes, ha="left", va="bottom", fontsize=10, fontweight="bold")
 
 
 def main():
