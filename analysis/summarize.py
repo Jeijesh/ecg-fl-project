@@ -2,6 +2,14 @@
 
 Round terbaik dipilih dari Macro-F1 VALIDASI; angka yang dilaporkan adalah metrik UJI pada round itu.
 Perbandingan antar metode memakai t-test berpasangan per seed (+ CI 95% selisih rata-rata).
+
+Bagian pertama keluaran = ringkasan lama (semua run completed). Bagian kedua = tabel Bab 5 dari RUN UTAMA saja
+(aturan di analysis/common.py: seed 67-69, 30 round, lebar 64, cinc2020-24, tanpa run uji), ditulis ke
+results/summary/ (atau folder SUMMARY_OUT):
+  tabel_5_1_global.csv, tabel_5_2_per_client.csv, tabel_5_3_kurva.csv, tabel_5_5_waktu.csv,
+  tabel_5_6_komunikasi.csv, f1_per_kelas.csv, ringkasan.txt (seluruh keluaran terminal).
+Baseline terpusat/lokal dibaca dari results/baselines/ (src/baselines.py). Hanya membaca results/runs;
+aman dijalankan berulang kali.
 """
 import json
 import sys
@@ -10,6 +18,23 @@ from pathlib import Path
 
 import numpy as np
 from scipy import stats
+
+
+class _Tee:
+    """Salin semua print ke buffer agar bisa disimpan sebagai ringkasan.txt."""
+    def __init__(self, stream):
+        self.stream, self.buf = stream, []
+
+    def write(self, s):
+        self.buf.append(s)
+        return self.stream.write(s)
+
+    def flush(self):
+        self.stream.flush()
+
+
+_tee = _Tee(sys.stdout)
+sys.stdout = _tee
 
 runs_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "results/runs")
 rows, skipped = [], 0
@@ -113,3 +138,21 @@ if "fedavg" in by:
             compare(meth, "fedavg")
 if "scaffold" in by and "fedavg-sgd" in by:
     compare("scaffold", "fedavg-sgd")   # pasangan yang adil untuk SCAFFOLD
+
+
+# =====================================================================================
+# Tabel Bab 5 (run utama saja) -> results/summary/
+# =====================================================================================
+import os  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as cm  # noqa: E402
+from bab5 import write_bab5_tables  # noqa: E402
+
+out_dir = Path(os.environ.get("SUMMARY_OUT") or runs_dir.parent / "summary")
+print("\n" + "=" * 78 + "\nTABEL BAB 5 (run utama: seed 67-69, 30 round, lebar 64, cinc2020-24)\n" + "=" * 78)
+write_bab5_tables(runs_dir, out_dir, runs_dir.parent / "baselines")
+sys.stdout = _tee.stream
+out_dir.mkdir(parents=True, exist_ok=True)
+(out_dir / "ringkasan.txt").write_text("".join(_tee.buf), encoding="utf-8")
+print(f"Keluaran terminal disimpan: {out_dir / 'ringkasan.txt'}")
