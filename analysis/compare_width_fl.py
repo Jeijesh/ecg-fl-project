@@ -1,4 +1,7 @@
-"""Uji kesetaraan lebar ResNet1D dari run FL berlabel width-test.
+"""USANG: lebar model sudah ditetapkan base_filters=64. Skrip ini hanya disimpan agar hasil uji lebar
+yang sudah ada bisa direproduksi; jangan dipakai untuk analisis utama.
+
+Uji kesetaraan lebar ResNet1D dari run FL berlabel width-test.
 
     python analysis/compare_width_fl.py [results/runs] [--delta 0.02]
 
@@ -15,6 +18,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+
+print('⚠️ USANG: lebar model sudah ditetapkan 64; skrip ini hanya untuk mereproduksi uji lebar lama.', file=__import__('sys').stderr)
 from scipy import stats
 
 ap = argparse.ArgumentParser()

@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+# USANG: lebar model sudah ditetapkan base_filters=64. Disimpan hanya untuk mereproduksi uji lebar lama.
+# Skrip ini menyalakan server Flower sendiri, jadi akan BENTROK dengan run utama yang sedang berjalan.
+# Hanya jalan bila diminta eksplisit: USANG_OK=1 bash run_width_test.sh
+if [ "${USANG_OK:-0}" != "1" ]; then
+  echo "run_width_test.sh USANG (lebar sudah ditetapkan 64). Jalankan dengan USANG_OK=1 bila benar-benar perlu." >&2
+  exit 1
+fi
 # Uji lebar ResNet1D lewat FL sungguhan: FedAvg (Adam), NUM_ROUNDS round, tiap lebar x tiap seed.
 # Run ditandai RUN_TAG=width-test sehingga TIDAK masuk analisis utama (summarize.py / dasbor).
 #

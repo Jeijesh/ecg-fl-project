@@ -1,4 +1,7 @@
-"""Bandingkan lebar ResNet1D dari baseline terpusat: python analysis/compare_width.py [results/baselines]
+"""USANG: lebar model sudah ditetapkan base_filters=64. Skrip ini hanya disimpan agar hasil uji lebar
+yang sudah ada bisa direproduksi; jangan dipakai untuk analisis utama.
+
+Bandingkan lebar ResNet1D dari baseline terpusat: python analysis/compare_width.py [results/baselines]
 
 Membaca central*-seed*.json hasil src/baselines.py. Untuk tiap lebar: rata-rata ± simpangan baku
 Macro-F1 dan AUROC data uji (epoch dipilih dari validasi). Lebar kecil dibandingkan dengan 64 lewat
@@ -11,6 +14,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+
+print('⚠️ USANG: lebar model sudah ditetapkan 64; skrip ini hanya untuk mereproduksi uji lebar lama.', file=__import__('sys').stderr)
 from scipy import stats
 
 d = Path(sys.argv[1] if len(sys.argv) > 1 else "results/baselines")
