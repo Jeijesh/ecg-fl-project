@@ -76,7 +76,7 @@ class ResNet1D(nn.Module):
         self.classifier = nn.Linear(base_filters * 8, num_classes)
 
     def forward(self, x):
-        # Expected input shape: (B, 12, 5000)
+        # Expected input shape: (B, 12, 1000) -> 10 detik @ 100 Hz
         x = self.initial_conv(x)
         x = self.maxpool(x)
 
