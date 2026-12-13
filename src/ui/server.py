@@ -91,8 +91,8 @@ def build_metrics_history(active_strat):
     runs = rs.list_runs()
     with_rounds = [r for r in runs if _finished_rounds(r)]
     latest = {}
-    for r in with_rounds:  # urut waktu -> yang terakhir menang
-        latest[r["strategy"]] = r
+    for r in with_rounds:  # urut waktu -> yang terakhir menang; FedAvg-SGD & ablasi FedBB terpisah
+        latest[_label_of(r)] = r
 
     hist = {"rounds": [], "loss": [], "val_loss": [], "f1_macro": [], "auroc": [], "strategies": {}}
     for c in KNOWN_CLIENTS.values():
@@ -106,7 +106,8 @@ def build_metrics_history(active_strat):
         if sk not in hist["strategies"]:
             hist["strategies"][sk] = _run_view(r)
 
-    focus = latest.get(active_strat) or (with_rounds[-1] if with_rounds else None)
+    live = [r for r in with_rounds if r.get("status") == "running"]
+    focus = (live[-1] if live else None) or latest.get(active_strat) or (with_rounds[-1] if with_rounds else None)
     if focus:
         v = _run_view(focus)
         hist.update({k: v[k] for k in ("rounds", "val_loss", "f1_macro", "auroc", "test_f1_macro", "test_auroc", "round_duration")})
@@ -138,6 +139,10 @@ def _analysis_label(r, cfg):
     elif strat == "fedbb" and float(cfg.get("alpha", 0.5)) == 0.0:
         label = "fedbb-pnb-saja"
     return label
+
+
+def _label_of(r):
+    return _analysis_label(r, r.get("config", {}) or {})
 
 
 SELECTION_FILE = rs.RESULTS_DIR / "analysis_selection.json"
@@ -306,9 +311,16 @@ def build_benchmark(is_running, active_strat):
     """Tabel benchmark = ringkasan run TERBAIK tiap strategi (pilih run dengan Macro-F1 tertinggi)."""
     runs = rs.list_runs()
     out = {}
-    keys = list(STRATEGY_INFO) + sorted({r.get("strategy") for r in runs if r.get("strategy")} - set(STRATEGY_INFO))
+    labels = {_label_of(r) for r in runs if r.get("strategy")}
+    keys = list(STRATEGY_INFO) + sorted(labels - set(STRATEGY_INFO))
+    live_all = [r for r in runs if r.get("status") == "running"]
+    active_label = _label_of(live_all[-1]) if (is_running and live_all) else active_strat
     for sk in keys:
-        info = STRATEGY_INFO.get(sk, {"name": sk.upper(), "full_name": sk, "mechanism": "-", "target": "-", "note": ""})
+        if sk == "fedavg-sgd":
+            info = dict(STRATEGY_INFO["fedavg"], name="FedAvg-SGD", full_name="Federated Averaging (SGD tanpa momentum)",
+                        note="Pasangan adil SCAFFOLD: optimizer dan LR sama")
+        else:
+            info = STRATEGY_INFO.get(sk, {"name": sk.upper(), "full_name": sk, "mechanism": "-", "target": "-", "note": ""})
         item = {k: v for k, v in info.items() if k != "exclude_bn"}
         item.update({
             "macro_f1": None,
@@ -326,14 +338,14 @@ def build_benchmark(is_running, active_strat):
             "best_f1": None,
             "best_round": None,
             "target_heterogeneity": item.get("target", "-"),
-            "num_runs": sum(1 for r in runs if r.get("strategy") == sk)
+            "num_runs": sum(1 for r in runs if r.get("strategy") and _label_of(r) == sk)
         })
-        mine = [r for r in runs if r.get("strategy") == sk]
+        mine = [r for r in runs if r.get("strategy") and _label_of(r) == sk]
         live = [r for r in mine if r.get("status") == "running"]
         with_rounds = [r for r in mine if _finished_rounds(r)]
         
         # Jika sedang aktif berjalan untuk strategi ini, prioritaskan live run
-        if live and is_running and sk == active_strat:
+        if live and is_running and sk == active_label:
             best_run = live[-1]
         elif with_rounds:
             # Ambil run dengan score Macro-F1 TERBAIK yang pernah dicapai
@@ -352,7 +364,7 @@ def build_benchmark(is_running, active_strat):
             item["completed_rounds"] = len(rds)
             item["rounds_converged"] = f"{len(rds)} Ronde"
             status = best_run.get("status", "pending")
-            if status == "running" and not (is_running and sk == active_strat):
+            if status == "running" and not (is_running and sk == active_label):
                 status = "completed" if len(rds) >= 10 else "interrupted"
             item["status"] = status
             if rds:
@@ -390,17 +402,18 @@ def build_strategy_comparison_curves(seed=None):
     ANALYSIS_NUM_ROUNDS round), (3) run layak terbaru lainnya.
     seed=<int>: run utama seed itu sesuai pilihan di Bandingkan > Per seed (otomatis = terbaru,
     pin run tertentu, atau "none" = tidak ditampilkan); run berjalan dipakai bila seed-nya sama.
-    Run smoke/uji/skema lama tidak pernah dipakai; varian (FedAvg-SGD, ablasi FedBB) tidak dicampur."""
+    Run smoke/uji/skema lama tidak pernah dipakai. FedAvg-SGD tampil sebagai garis sendiri;
+    run tiap garis dipilih per label analisis sehingga Adam dan SGD tidak tercampur (ablasi FedBB tidak ditampilkan)."""
     runs = rs.list_runs()   # urut started_at
-    all_strategies = ["fedavg", "fedprox", "scaffold", "fedbn", "fedbb", "fedsol"]
+    all_strategies = ["fedavg", "fedavg-sgd", "fedprox", "scaffold", "fedbn", "fedbb", "fedsol"]
     sel = _load_selection() if seed is not None else {}
     curves = {}
     max_round = 1
     seeds_av = set()
 
     for strat in all_strategies:
-        mine = [r for r in runs if r.get("strategy") == strat and _finished_rounds(r) and _is_main_eligible(r)
-                and _analysis_label(r, r.get("config", {})) == strat]
+        mine = [r for r in runs if r.get("strategy") and _label_of(r) == strat and _finished_rounds(r)
+                and _is_main_eligible(r)]
         live = [r for r in mine if r.get("status") == "running"]
         main = [r for r in mine if int(r.get("config", {}).get("base_filters", 64)) == 64
                 and int(r.get("config", {}).get("num_rounds") or 0) == ANALYSIS_NUM_ROUNDS]

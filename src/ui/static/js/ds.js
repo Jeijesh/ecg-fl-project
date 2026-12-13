@@ -13,7 +13,7 @@
 
   /* ---------- nama + warna metode (token) ---------- */
   const NAMES = { fedavg: 'FedAvg', 'fedavg-sgd': 'FedAvg-SGD', fedprox: 'FedProx', scaffold: 'SCAFFOLD', fedbn: 'FedBN', fedbb: 'FedBB', fedsol: 'FedSOL', 'fedbb-pnb-saja': 'FedBB (PNB saja)', 'fedbb-cbr-saja': 'FedBB (CBR saja)' };
-  const CURVE_METHODS = ['fedavg', 'fedprox', 'scaffold', 'fedbn', 'fedbb', 'fedsol'];
+  const CURVE_METHODS = ['fedavg', 'fedavg-sgd', 'fedprox', 'scaffold', 'fedbn', 'fedbb', 'fedsol'];
   const base = (m) => (m = m.replace(/-w\d+$/, ''), m.startsWith('fedavg') ? 'fedavg' : m.startsWith('fedbb') ? 'fedbb' : m);
   const lineColor = (m) => css(base(m) === 'fedavg' ? '--method-fedavg' : `--method-${base(m)}-line`);
   const fillColor = (m) => css(base(m) === 'fedavg' ? '--method-fedavg' : `--method-${base(m)}-fill`);
@@ -182,7 +182,7 @@
     const box = $('#methodChips'); if (box.children.length) return;
     CURVE_METHODS.forEach((m) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'true'); b.dataset.m = m;
-      b.innerHTML = `<span class="chip__line"></span>${nameOf(m)}`; b.firstChild.style.setProperty('--c', lineColor(m));
+      b.innerHTML = `<span class="chip__line${m === 'fedavg-sgd' ? ' chip__line--dash' : ''}"></span>${nameOf(m)}`; b.firstChild.style.setProperty('--c', lineColor(m));
       b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); on ? S.hidden.delete(m) : S.hidden.add(m); renderCurve(); });
       b.addEventListener('mouseenter', () => { S.dim = m; applyDim(); }); b.addEventListener('mouseleave', () => { S.dim = null; applyDim(); });
       box.appendChild(b);
@@ -215,10 +215,10 @@
     const active = (d.strategy || '').toLowerCase();
     const datasets = series.map(({ m, arr }) => {
       const [bi] = bestOf(arr, M.low); const line = lineColor(m);
-      return { label: nameOf(m), data: arr, hidden: S.hidden.has(m), borderColor: line, backgroundColor: line, __line: line, __m: m, __best: bi,
+      return { label: nameOf(m), data: arr, hidden: S.hidden.has(m), borderDash: m === 'fedavg-sgd' ? [6, 4] : [], borderColor: line, backgroundColor: line, __line: line, __m: m, __best: bi,
         pointRadius: (c) => (c.dataIndex === bi ? 6 : 0), pointBackgroundColor: line, pointBorderColor: css('--ink'), pointBorderWidth: 2 };
     });
-    const act = datasets.findIndex((x) => x.__m === active);
+    let act = datasets.findIndex((x) => (strats[x.__m] || {}).live); if (act < 0) act = datasets.findIndex((x) => x.__m === active);
     const opts = {
       layout: { padding: { right: innerWidth < 768 ? 72 : 96, top: 8 } }, interaction: { mode: 'index', intersect: false },
       plugins: { tooltip: tipOpts(), bestLine: { ds: Math.max(0, act), index: act >= 0 ? datasets[act].__best : -1 } },
