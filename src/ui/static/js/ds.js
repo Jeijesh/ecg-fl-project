@@ -516,11 +516,12 @@
     const seeds = custom.length ? custom : Array.from({ length: n0 }, (_, i) => s0 + i); const n = seeds.length;
     f.elements.seed.disabled = f.elements.repeats.disabled = custom.length > 0;
     const m = $('#fStrategy').value === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1;
-    $('#fSeedInfo').textContent = n > 1 || m > 1 || custom.length ? `Seed: ${seeds.join(', ')}${custom.length ? ' (daftar khusus; seed awal dan ulangan diabaikan)' : ''} · total ${n * m} run${m > 1 ? ` (${m} metode × ${n} seed; semua metode seed ${seeds[0]} dulu, lalu seed berikutnya)` : ''}. Setup lain sama persis.` : '';
+    const v = variantOf(formPayload()); const vt = v ? ` Varian ablasi: ${nameOf(v)}${v === 'fedbb-cbr-saja' && Number(f.elements.fedbb_alpha.value) === 0 ? ' (Alpha 0 tanpa PNB setara FedAvg)' : ''}. Run ablasi tidak masuk tabel utama.` : '';
+    $('#fSeedInfo').textContent = ((n > 1 || m > 1 || custom.length ? `Seed: ${seeds.join(', ')}${custom.length ? ' (daftar khusus; seed awal dan ulangan diabaikan)' : ''} · total ${n * m} run${m > 1 ? ` (${m} metode × ${n} seed; semua metode seed ${seeds[0]} dulu, lalu seed berikutnya)` : ''}. Setup lain sama persis.` : '') + vt).trim();
   }
   async function startRun(e) {
     e.preventDefault(); if (S.editQ) { saveQueueItem(); return; } const payload = formPayload();
-    try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${nameOf(payload.strategy)} · ${payload.num_rounds} round${payload.repeats > 1 ? ` · ${payload.repeats} seed` : ''}`); poll(); }
+    try { const r = await fetch('/api/experiment/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); if (!r.ok) throw new Error((await r.json()).message || r.status); openSheet(false); toast('Run dimulai', `${methodOf(payload)} · ${payload.num_rounds} round${payload.repeats > 1 ? ` · ${payload.repeats} seed` : ''}`); poll(); }
     catch (err) { toast('Run gagal dimulai', String(err.message || err)); }
   }
 
@@ -529,19 +530,22 @@
   const escH = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function formPayload() {
     const fe = $('#runForm'); const f = new FormData(fe); const num = (k) => Number(fe.elements[k].value);
-    const p = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), repeats: num('repeats') || 1, optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
+    const p = { strategy: f.get('strategy'), num_rounds: num('num_rounds'), local_epochs: num('local_epochs'), batch_size: num('batch_size'), learning_rate: num('learning_rate'), learning_rate_sgd: num('learning_rate_sgd'), seed: num('seed'), repeats: num('repeats') || 1, optimizer: f.get('optimizer'), base_filters: num('base_filters'), proximal_mu: num('proximal_mu'), fedbb_alpha: num('fedbb_alpha'), fedbb_use_pnb: fe.elements.fedbb_use_pnb.checked, fedsol_rho: num('fedsol_rho'), active_clients: f.getAll('client') };
     const seeds = parseSeeds(fe.elements.seeds.value); if (seeds.length) { p.seeds = seeds; p.seed = seeds[0]; p.repeats = seeds.length; }
     return p;
   }
   function fillForm(p) {
     const fe = $('#runForm'); fe.reset();
-    Object.entries(p || {}).forEach(([k, v]) => { const el = fe.elements[k]; if (el && !(el instanceof RadioNodeList) && k !== 'seeds') el.value = v; });
+    Object.entries(p || {}).forEach(([k, v]) => { const el = fe.elements[k]; if (el && !(el instanceof RadioNodeList) && k !== 'seeds' && el.type !== 'checkbox') el.value = v; });
+    fe.elements.fedbb_use_pnb.checked = !(p && [false, 0, '0', 'false'].includes(p.fedbb_use_pnb));
     fe.elements.seeds.value = (p.seeds || []).join(', ');
     $$('input[name="client"]', fe).forEach((c) => { c.checked = !p.active_clients || p.active_clients.includes(c.value); });
     syncFields();
   }
   const seedsOf = (p) => (p.seeds && p.seeds.length ? p.seeds : Array.from({ length: Math.max(1, Math.min(10, Number(p.repeats) || 1)) }, (_, i) => Number(p.seed ?? 42) + i));
-  const methodOf = (p) => (p.strategy === 'all' ? 'Semua metode' : nameOf(p.strategy || '—'));
+  /* Varian ablasi FedBB, sama dengan _analysis_label di server: PNB mati -> CBR saja; alpha 0 -> PNB saja */
+  const variantOf = (p) => { if (p.strategy !== 'fedbb' && p.strategy !== 'all') return null; if ([false, 0, '0', 'false'].includes(p.fedbb_use_pnb)) return 'fedbb-cbr-saja'; if (Number(p.fedbb_alpha ?? 0.5) === 0) return 'fedbb-pnb-saja'; return null; };
+  const methodOf = (p) => { const v = variantOf(p); return p.strategy === 'all' ? `Semua metode${v ? ` (FedBB: ${nameOf(v)})` : ''}` : nameOf(v || p.strategy || '—'); };
   const optOf = (p) => (p.strategy === 'scaffold' || p.optimizer === 'sgd' ? `SGD · ${p.learning_rate_sgd ?? 0.03}` : `Adam · ${p.learning_rate ?? 0.001}`);
   const clientsOf = (p) => (p.active_clients || ['vm2', 'vm3', 'vm4']).map((k) => (CLIENTS[k] || { name: k }).name).join(', ');
   const runsOf = (p) => seedsOf(p).length * (p.strategy === 'all' ? $$('#fStrategy option').filter((o) => o.value !== 'all').length : 1);
@@ -664,7 +668,7 @@
     $('#btnOpenSheet').addEventListener('click', () => openSheet(true)); $$('[data-open-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(true)));
     $('#btnCloseSheet').addEventListener('click', () => openSheet(false)); scrim.addEventListener('click', () => openSheet(false));
     addEventListener('keydown', (e) => { if (e.key === 'Escape') openSheet(false); });
-    $('#fStrategy').addEventListener('change', syncFields); $('#runForm').addEventListener('input', (e) => { if (['seed', 'repeats', 'seeds'].includes(e.target.name)) seedInfo(); });
+    $('#fStrategy').addEventListener('change', syncFields); $('#runForm').addEventListener('input', (e) => { if (['seed', 'repeats', 'seeds', 'fedbb_alpha', 'fedbb_use_pnb'].includes(e.target.name)) seedInfo(); });
     $('#btnEnqueue').addEventListener('click', () => { if ($('#runForm').reportValidity()) enqueue(); });
     $('#btnQueueAdd').addEventListener('click', () => { setEditMode(null); openSheet(true); });
     $('#btnQueuePause').addEventListener('click', () => queueAct((S.queue || {}).paused ? 'resume' : 'pause'));

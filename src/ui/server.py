@@ -717,6 +717,11 @@ def _launch_experiment(params):
     bad = [s for s in names if s != "all" and s not in STRATEGY_INFO]
     if bad:
         return 400, {"status": "error", "message": f"Strategi tidak terdaftar: {bad}. Pilihan: {list(STRATEGY_INFO)}"}
+    # Parameter FedBB selalu dari payload ini; tanpa kunci = bawaan (PNB aktif, alpha 0,5), tidak pernah
+    # "menempel" dari run sebelumnya di pm.config (mis. item antrean lama atau panggilan API).
+    params = dict(params or {})
+    params.setdefault("fedbb_use_pnb", True)
+    params.setdefault("fedbb_alpha", 0.5)
     pm.config.update(params)
     if not params.get("seeds"):
         pm.config.pop("seeds", None)
