@@ -1,0 +1,5 @@
+client,dataset,n_sampel_valid,n_pasien,bentuk_tensor,n_sampel_valid_teks
+ptbxl,PTB-XL,21573,18695,"(21573, 12, 1000)",21.573
+chapman,Chapman-Shaoxing,44187,44187,"(44187, 12, 1000)",44.187
+g12ec,G12EC,9458,9458,"(9458, 12, 1000)",9.458
+total,Total,75218,72340,,75.218

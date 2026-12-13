@@ -1,0 +1,4 @@
+client,dataset,n_train,n_val,n_test,total,persen_train,persen_val,persen_test,pasien_train,pasien_val,pasien_test,persen_train_teks,persen_val_teks,persen_test_teks
+ptbxl,PTB-XL,15137,3241,3195,21573,70.1664117184,15.0234088907,14.8101793909,13086,2804,2805,"70,17","15,02","14,81"
+chapman,Chapman-Shaoxing,30931,6628,6628,44187,70.0002263109,14.9998868445,14.9998868445,30931,6628,6628,"70,00","15,00","15,00"
+g12ec,G12EC,6621,1419,1418,9458,70.0042292239,15.003171918,14.9925988581,6621,1419,1418,"70,00","15,00","14,99"

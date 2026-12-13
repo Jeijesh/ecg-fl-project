@@ -1,0 +1,4 @@
+client,n_latih,bobot_fedavg,skor_keseimbangan,skor_dinormalisasi,alpha,bobot_cbr,bobot_fedavg_teks,skor_keseimbangan_teks,skor_dinormalisasi_teks,bobot_cbr_teks
+ptbxl,15137,0.2872895671,0.3031429648,0.245141846,0.5,0.2662157065,"0,2873","0,3031","0,2451","0,2662"
+chapman,30931,0.5870485301,0.4198165834,0.3394920027,0.5,0.4632702664,"0,5870","0,4198","0,3395","0,4633"
+g12ec,6621,0.1256619029,0.5136427283,0.4153661513,0.5,0.2705140271,"0,1257","0,5136","0,4154","0,2705"
