@@ -11,7 +11,8 @@
 #   2. python analysis/summarize.py     -> tabel Bab 5 + ringkasan.txt
 #   3. python analysis/make_figures.py  -> gambar 5.1, 5.2, B1-B10
 #   4. python analysis/statistik_data.py --combine (bila results/summary/statistik/*.json sudah lengkap)
-#   5. tampilkan perintah git (TIDAK push otomatis)
+#   5. python analysis/ablasi_fedbb.py  -> results/summary/ablasi/ (tabel, gambar, salinan run varian)
+#   6. tampilkan perintah git (TIDAK push otomatis)
 # Hanya membaca results/runs; yang ditulis hanya results/summary/. Aman dijalankan berulang kali.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -59,7 +60,10 @@ else
   echo "   dilewati: $OUT/statistik/{ptbxl,chapman,g12ec}.json belum lengkap (jalankan statistik_data.py di VM/Colab)"
 fi
 
-echo; echo "== 5. Selesai. Periksa isinya, lalu kirim ke GitHub: =="
+echo; echo "== 5. Ablasi FedBB =="
+SUMMARY_OUT="$OUT" "$PYTHON" analysis/ablasi_fedbb.py "$RUNS_DIR"
+
+echo; echo "== 6. Selesai. Periksa isinya, lalu kirim ke GitHub: =="
 cat <<EOF
    git status --short $OUT
    git add $OUT
