@@ -254,7 +254,7 @@ def _figure(out_dir, configs, R):
     groups = [("global", "Model global")] + [(cl, cm.CLIENT_LABEL[cl]) for cl in cm.CLIENTS]
     fig, ax = plt.subplots(figsize=(7.4, 3.4))
     off = np.linspace(-0.27, 0.27, len(CONFIGS))
-    lo = []
+    lo, hi = [], []
     for i, c in enumerate(CONFIGS):
         if c not in configs:
             continue
@@ -270,13 +270,14 @@ def _figure(out_dir, configs, R):
             ax.errorbar(x, m, yerr=0 if math.isnan(sd) else sd, fmt=st["marker"], ms=7, color=st["color"],
                         mec="white", mew=1.0, ecolor="#262626", elinewidth=1.0, capsize=3, zorder=3)
             lo.append(m - (0 if math.isnan(sd) else sd))
+            hi.append(max([m + (0 if math.isnan(sd) else sd)] + [v for v in vals if v is not None]))
     ax.set_xticks(range(len(groups)))
     ax.set_xticklabels([g[1] for g in groups])
     ax.set_xlim(-0.6, len(groups) - 0.4)
     ax.set_ylabel("Macro-F1 uji")
     ax.grid(axis="x", visible=False)
     if lo:
-        ax.set_ylim(bottom=max(0.0, math.floor(min(lo) * 20) / 20))
+        ax.set_ylim(max(0.0, math.floor(min(lo) * 20) / 20), max(hi) + 0.01)   # ruang atas agar titik tidak terpotong
     from matplotlib.ticker import MaxNLocator
     ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))   # kelipatan 0,02/0,05: 2 desimal pas
     cm.comma_axis(ax, "y", 2)
