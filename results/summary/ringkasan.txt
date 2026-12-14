@@ -3,6 +3,8 @@ fedavg | 5 | 0.4943 ± 0.0054 | 0.9390 ± 0.0023 | 0.5606 ± 0.0069 | 590.5 | 44
 fedavg-sgd | 3 | 0.2826 ± 0.0096 | 0.8945 ± 0.0006 | 0.4399 ± 0.0009 | 282.3 | 44.37 | 44.37
 fedavg-w32 | 1 | 0.2693 ± nan | 0.9023 ± nan | 0.4531 ± nan | 293.0 | 11.19 | 11.19
 fedbb | 4 | 0.5111 ± 0.0054 | 0.9467 ± 0.0013 | 0.5680 ± 0.0016 | 475.5 | 44.37 | 44.37
+fedbb-cbr-saja | 3 | 0.4903 ± 0.0043 | 0.9424 ± 0.0019 | 0.5658 ± 0.0117 | 284.9 | 44.37 | 44.37
+fedbb-pnb-saja | 3 | 0.5161 ± 0.0005 | 0.9443 ± 0.0004 | 0.5627 ± 0.0054 | 286.1 | 44.37 | 44.37
 fedbn | 4 | 0.4969 ± 0.0101 | 0.9324 ± 0.0047 | 0.5573 ± 0.0035 | 476.0 | 44.24 | 44.24
 fedprox | 4 | 0.3784 ± 0.0059 | 0.9271 ± 0.0021 | 0.5151 ± 0.0058 | 472.3 | 44.37 | 44.37
 fedsol | 4 | 0.4917 ± 0.0041 | 0.9387 ± 0.0015 | 0.5597 ± 0.0070 | 479.3 | 44.37 | 44.37
@@ -13,6 +15,8 @@ fedavg: chapman=0.5141 | g12ec=0.4512 | ptbxl=0.4722
 fedavg-sgd: chapman=0.3083 | g12ec=0.2550 | ptbxl=0.2418
 fedavg-w32: chapman=0.2896 | g12ec=0.2491 | ptbxl=0.2362
 fedbb: chapman=0.5292 | g12ec=0.4932 | ptbxl=0.4815
+fedbb-cbr-saja: chapman=0.4962 | g12ec=0.4832 | ptbxl=0.4813
+fedbb-pnb-saja: chapman=0.5393 | g12ec=0.4762 | ptbxl=0.4856
 fedbn: chapman=0.5221 | g12ec=0.4002 | ptbxl=0.4875
 fedprox: chapman=0.4011 | g12ec=0.3364 | ptbxl=0.3498
 fedsol: chapman=0.5115 | g12ec=0.4466 | ptbxl=0.4706
@@ -21,6 +25,8 @@ scaffold: chapman=0.2741 | g12ec=0.2875 | ptbxl=0.2465
 Uji berpasangan (t-test, per seed):
 fedavg-w32 vs fedavg: seed berpasangan < 2, uji dilewati
 fedbb vs fedavg: n=4 selisih=+0.0187 (CI95 +0.0056 s.d. +0.0318), p=0.0200
+fedbb-cbr-saja vs fedavg: n=3 selisih=-0.0040 (CI95 -0.0133 s.d. +0.0052), p=0.2033
+fedbb-pnb-saja vs fedavg: n=3 selisih=+0.0218 (CI95 +0.0191 s.d. +0.0244), p=0.0008
 fedbn vs fedavg: n=4 selisih=+0.0045 (CI95 -0.0118 s.d. +0.0207), p=0.4449
 fedprox vs fedavg: n=4 selisih=-0.1140 (CI95 -0.1233 s.d. -0.1047), p=0.0000
 fedsol vs fedavg: n=4 selisih=-0.0007 (CI95 -0.0115 s.d. +0.0102), p=0.8586

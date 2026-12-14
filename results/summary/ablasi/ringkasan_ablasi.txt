@@ -1,0 +1,43 @@
+Ablasi FedBB: run terpilih
+  FedAvg            67:fedavg-20261211-093552, 68:fedavg-20261211-234523, 69:fedavg-20261212-135836
+  FedBB             67:fedbb-20261211-190001, 68:fedbb-20261212-091220, 69:fedbb-20261212-232514
+  FedBB (PNB saja)  67:fedbb-20261213-142049, 68:fedbb-20261213-164320, 69:fedbb-20261213-190713
+  FedBB (CBR saja)  67:fedbb-20261213-213046, 68:fedbb-20261213-235338, 69:fedbb-20261214-021609
+
+(a) Global (rata-rata ± SD antar seed, metrik uji pada round terbaik):
+  FedAvg            F1 0,4944 ± 0,0006   AUROC 0,9391 ± 0,0032   F1-thr 0,5573 ± 0,0065
+  FedBB             F1 0,5097 ± 0,0057   AUROC 0,9465 ± 0,0014   F1-thr 0,5675 ± 0,0017
+  FedBB (PNB saja)  F1 0,5161 ± 0,0005   AUROC 0,9443 ± 0,0004   F1-thr 0,5627 ± 0,0054
+  FedBB (CBR saja)  F1 0,4903 ± 0,0043   AUROC 0,9424 ± 0,0019   F1-thr 0,5658 ± 0,0117
+
+(b) Uji t berpasangan per seed (selisih, IK95%, p):
+  FedBB (PNB saja) vs FedAvg           F1 +0,0218 (+0,0191 s.d. +0,0244), p=0,0008 (n=3) | AUROC +0,0052 (-0,0034 s.d. +0,0138), p=0,1209 (n=3) | F1-thr +0,0053 (-0,0100 s.d. +0,0207), p=0,2724 (n=3)
+  FedBB (CBR saja) vs FedAvg           F1 -0,0040 (-0,0133 s.d. +0,0052), p=0,2033 (n=3) | AUROC +0,0033 (-0,0013 s.d. +0,0079), p=0,0891 (n=3) | F1-thr +0,0084 (-0,0045 s.d. +0,0213), p=0,1067 (n=3)
+  FedBB vs FedBB (PNB saja)            F1 -0,0064 (-0,0198 s.d. +0,0070), p=0,1762 (n=3) | AUROC +0,0022 (-0,0023 s.d. +0,0067), p=0,1723 (n=3) | F1-thr +0,0048 (-0,0120 s.d. +0,0217), p=0,3426 (n=3)
+  FedBB vs FedBB (CBR saja)            F1 +0,0194 (-0,0012 s.d. +0,0400), p=0,0561 (n=3) | AUROC +0,0041 (+0,0018 s.d. +0,0063), p=0,0167 (n=3) | F1-thr +0,0018 (-0,0312 s.d. +0,0347), p=0,8401 (n=3)
+
+(c) Macro-F1 uji per client (rata-rata ± SD):
+  FedAvg            PTB-XL 0,4680 ± 0,0040 | Chapman-Shaoxing 0,5165 ± 0,0026 | G12EC 0,4504 ± 0,0024
+  FedBB             PTB-XL 0,4798 ± 0,0053 | Chapman-Shaoxing 0,5276 ± 0,0074 | G12EC 0,4933 ± 0,0043
+  FedBB (PNB saja)  PTB-XL 0,4856 ± 0,0033 | Chapman-Shaoxing 0,5393 ± 0,0021 | G12EC 0,4762 ± 0,0037
+  FedBB (CBR saja)  PTB-XL 0,4813 ± 0,0041 | Chapman-Shaoxing 0,4962 ± 0,0058 | G12EC 0,4832 ± 0,0040
+
+(d) F1 per kelas: 5 kelas paling naik / turun vs FedAvg:
+  FedBB             naik: NSIVCB +0,1589, LPR +0,1466, TAb +0,1320, LQT +0,0860, LQRSV +0,0749 | turun: IAVB -0,0876, CRBBB -0,0646, SA -0,0525, STach -0,0519, LBBB -0,0461
+  FedBB (PNB saja)  naik: LPR +0,1595, NSIVCB +0,1396, TAb +0,1147, LQRSV +0,0868, LQT +0,0863 | turun: IAVB -0,0865, SA -0,0623, RAD -0,0465, LBBB -0,0439, STach -0,0413
+  FedBB (CBR saja)  naik: LQT +0,0757, IRBBB +0,0539, LBBB +0,0527, AF +0,0527, AFL +0,0470 | turun: TInv -0,1031, QAb -0,0697, NSR -0,0231, PR -0,0190, LAnFB -0,0124
+
+(e) Kurva Macro-F1 validasi (rata-rata seed):
+  FedAvg            r1 0,1609 | terbaik 0,4787 di round 27 | 90% di round 11
+  FedBB             r1 0,2707 | terbaik 0,4946 di round 28 | 90% di round 7
+  FedBB (PNB saja)  r1 0,3049 | terbaik 0,4981 di round 28 | 90% di round 7
+  FedBB (CBR saja)  r1 0,1199 | terbaik 0,4742 di round 28 | 90% di round 11
+
+(f) Waktu dan komunikasi per round:
+  FedAvg            283,7 ± 0,3 detik/round | unggah 44,37 ± 0,00 MiB/round
+  FedBB             284,2 ± 0,4 detik/round | unggah 44,37 ± 0,00 MiB/round
+  FedBB (PNB saja)  286,1 ± 1,3 detik/round | unggah 44,37 ± 0,00 MiB/round
+  FedBB (CBR saja)  284,9 ± 0,5 detik/round | unggah 44,37 ± 0,00 MiB/round
+
+6 metrics.json run varian disalin ke results/summary/ablasi/runs
+File: tabel_ablasi_global.csv, tabel_ablasi_uji.csv, tabel_ablasi_per_client.csv, f1_per_kelas_ablasi.csv, gambar_ablasi.png

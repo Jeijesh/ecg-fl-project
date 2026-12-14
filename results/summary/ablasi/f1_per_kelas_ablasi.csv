@@ -1,0 +1,97 @@
+konfigurasi,label,kelas,n_seed,f1_uji,selisih_vs_fedavg,tanda,f1_uji_teks,selisih_teks
+fedavg,FedAvg,IAVB,3,0.6760127113,,,"0,6760",-
+fedavg,FedAvg,AF,3,0.593318248,,,"0,5933",-
+fedavg,FedAvg,AFL,3,0.3892412256,,,"0,3892",-
+fedavg,FedAvg,Brady,0,,,,-,-
+fedavg,FedAvg,CRBBB,3,0.8167754579,,,"0,8168",-
+fedavg,FedAvg,IRBBB,3,0.2999809475,,,"0,3000",-
+fedavg,FedAvg,LAnFB,3,0.5030231332,,,"0,5030",-
+fedavg,FedAvg,LAD,3,0.5753493301,,,"0,5753",-
+fedavg,FedAvg,LBBB,3,0.5950144969,,,"0,5950",-
+fedavg,FedAvg,LQRSV,3,0.0745526508,,,"0,0746",-
+fedavg,FedAvg,NSIVCB,3,0.0838420222,,,"0,0838",-
+fedavg,FedAvg,PR,3,0.7890058666,,,"0,7890",-
+fedavg,FedAvg,PAC,3,0.5230192339,,,"0,5230",-
+fedavg,FedAvg,PVC,3,0.6851078582,,,"0,6851",-
+fedavg,FedAvg,LPR,3,0.0,,,"0,0000",-
+fedavg,FedAvg,LQT,3,0.2387926776,,,"0,2388",-
+fedavg,FedAvg,QAb,3,0.1588434038,,,"0,1588",-
+fedavg,FedAvg,RAD,3,0.462242542,,,"0,4622",-
+fedavg,FedAvg,SA,3,0.5192230202,,,"0,5192",-
+fedavg,FedAvg,SB,3,0.7182955183,,,"0,7183",-
+fedavg,FedAvg,NSR,3,0.7246685749,,,"0,7247",-
+fedavg,FedAvg,STach,3,0.9098956019,,,"0,9099",-
+fedavg,FedAvg,TAb,3,0.3909285514,,,"0,3909",-
+fedavg,FedAvg,TInv,3,0.2360808393,,,"0,2361",-
+fedbb,FedBB,IAVB,3,0.5883675763,-0.087645135,turun-1,"0,5884","-0,0876"
+fedbb,FedBB,AF,3,0.6353227907,0.0420045427,,"0,6353","+0,0420"
+fedbb,FedBB,AFL,3,0.4007556933,0.0115144677,,"0,4008","+0,0115"
+fedbb,FedBB,Brady,0,,,,-,-
+fedbb,FedBB,CRBBB,3,0.7522064515,-0.0645690065,turun-2,"0,7522","-0,0646"
+fedbb,FedBB,IRBBB,3,0.3680712461,0.0680902986,,"0,3681","+0,0681"
+fedbb,FedBB,LAnFB,3,0.4709962716,-0.0320268616,,"0,4710","-0,0320"
+fedbb,FedBB,LAD,3,0.5988669501,0.02351762,,"0,5989","+0,0235"
+fedbb,FedBB,LBBB,3,0.5489499562,-0.0460645407,turun-5,"0,5489","-0,0461"
+fedbb,FedBB,LQRSV,3,0.1494037825,0.0748511317,naik-5,"0,1494","+0,0749"
+fedbb,FedBB,NSIVCB,3,0.2427883393,0.1589463172,naik-1,"0,2428","+0,1589"
+fedbb,FedBB,PR,3,0.7879286502,-0.0010772164,,"0,7879","-0,0011"
+fedbb,FedBB,PAC,3,0.5450993727,0.0220801388,,"0,5451","+0,0221"
+fedbb,FedBB,PVC,3,0.6461040622,-0.039003796,,"0,6461","-0,0390"
+fedbb,FedBB,LPR,3,0.1465713136,0.1465713136,naik-2,"0,1466","+0,1466"
+fedbb,FedBB,LQT,3,0.3247750826,0.085982405,naik-4,"0,3248","+0,0860"
+fedbb,FedBB,QAb,3,0.2259319661,0.0670885623,,"0,2259","+0,0671"
+fedbb,FedBB,RAD,3,0.4335514266,-0.0286911154,,"0,4336","-0,0287"
+fedbb,FedBB,SA,3,0.466677993,-0.0525450272,turun-3,"0,4667","-0,0525"
+fedbb,FedBB,SB,3,0.7258555912,0.0075600729,,"0,7259","+0,0076"
+fedbb,FedBB,NSR,3,0.7465200214,0.0218514466,,"0,7465","+0,0219"
+fedbb,FedBB,STach,3,0.8579600812,-0.0519355207,turun-4,"0,8580","-0,0519"
+fedbb,FedBB,TAb,3,0.5229673953,0.1320388439,naik-3,"0,5230","+0,1320"
+fedbb,FedBB,TInv,3,0.3025848927,0.0665040534,,"0,3026","+0,0665"
+fedbb-pnb-saja,FedBB (PNB saja),IAVB,3,0.5895032705,-0.0865094408,turun-1,"0,5895","-0,0865"
+fedbb-pnb-saja,FedBB (PNB saja),AF,3,0.633696496,0.040378248,,"0,6337","+0,0404"
+fedbb-pnb-saja,FedBB (PNB saja),AFL,3,0.4005462521,0.0113050265,,"0,4005","+0,0113"
+fedbb-pnb-saja,FedBB (PNB saja),Brady,0,,,,-,-
+fedbb-pnb-saja,FedBB (PNB saja),CRBBB,3,0.7756231895,-0.0411522684,,"0,7756","-0,0412"
+fedbb-pnb-saja,FedBB (PNB saja),IRBBB,3,0.3691624075,0.0691814601,,"0,3692","+0,0692"
+fedbb-pnb-saja,FedBB (PNB saja),LAnFB,3,0.4745362359,-0.0284868972,,"0,4745","-0,0285"
+fedbb-pnb-saja,FedBB (PNB saja),LAD,3,0.6006030664,0.0252537363,,"0,6006","+0,0253"
+fedbb-pnb-saja,FedBB (PNB saja),LBBB,3,0.5510891936,-0.0439253033,turun-4,"0,5511","-0,0439"
+fedbb-pnb-saja,FedBB (PNB saja),LQRSV,3,0.1613662746,0.0868136239,naik-4,"0,1614","+0,0868"
+fedbb-pnb-saja,FedBB (PNB saja),NSIVCB,3,0.2234827624,0.1396407403,naik-2,"0,2235","+0,1396"
+fedbb-pnb-saja,FedBB (PNB saja),PR,3,0.7912399089,0.0022340423,,"0,7912","+0,0022"
+fedbb-pnb-saja,FedBB (PNB saja),PAC,3,0.5388839373,0.0158647034,,"0,5389","+0,0159"
+fedbb-pnb-saja,FedBB (PNB saja),PVC,3,0.6759032302,-0.0092046281,,"0,6759","-0,0092"
+fedbb-pnb-saja,FedBB (PNB saja),LPR,3,0.1595144725,0.1595144725,naik-1,"0,1595","+0,1595"
+fedbb-pnb-saja,FedBB (PNB saja),LQT,3,0.3250746924,0.0862820148,naik-5,"0,3251","+0,0863"
+fedbb-pnb-saja,FedBB (PNB saja),QAb,3,0.2223305903,0.0634871865,,"0,2223","+0,0635"
+fedbb-pnb-saja,FedBB (PNB saja),RAD,3,0.4157813503,-0.0464611917,turun-3,"0,4158","-0,0465"
+fedbb-pnb-saja,FedBB (PNB saja),SA,3,0.4569360889,-0.0622869313,turun-2,"0,4569","-0,0623"
+fedbb-pnb-saja,FedBB (PNB saja),SB,3,0.7213025502,0.003007032,,"0,7213","+0,0030"
+fedbb-pnb-saja,FedBB (PNB saja),NSR,3,0.7470269196,0.0223583447,,"0,7470","+0,0224"
+fedbb-pnb-saja,FedBB (PNB saja),STach,3,0.8686251261,-0.0412704758,turun-5,"0,8686","-0,0413"
+fedbb-pnb-saja,FedBB (PNB saja),TAb,3,0.5055982789,0.1146697275,naik-3,"0,5056","+0,1147"
+fedbb-pnb-saja,FedBB (PNB saja),TInv,3,0.3005845665,0.0645037272,,"0,3006","+0,0645"
+fedbb-cbr-saja,FedBB (CBR saja),IAVB,3,0.6871014301,0.0110887188,,"0,6871","+0,0111"
+fedbb-cbr-saja,FedBB (CBR saja),AF,3,0.6460357377,0.0527174897,naik-4,"0,6460","+0,0527"
+fedbb-cbr-saja,FedBB (CBR saja),AFL,3,0.4362675126,0.0470262869,naik-5,"0,4363","+0,0470"
+fedbb-cbr-saja,FedBB (CBR saja),Brady,0,,,,-,-
+fedbb-cbr-saja,FedBB (CBR saja),CRBBB,3,0.8218137632,0.0050383053,,"0,8218","+0,0050"
+fedbb-cbr-saja,FedBB (CBR saja),IRBBB,3,0.3539141985,0.053933251,naik-2,"0,3539","+0,0539"
+fedbb-cbr-saja,FedBB (CBR saja),LAnFB,3,0.4906328674,-0.0123902658,turun-5,"0,4906","-0,0124"
+fedbb-cbr-saja,FedBB (CBR saja),LAD,3,0.6202557098,0.0449063797,,"0,6203","+0,0449"
+fedbb-cbr-saja,FedBB (CBR saja),LBBB,3,0.647749776,0.052735279,naik-3,"0,6477","+0,0527"
+fedbb-cbr-saja,FedBB (CBR saja),LQRSV,3,0.0865989659,0.0120463152,,"0,0866","+0,0120"
+fedbb-cbr-saja,FedBB (CBR saja),NSIVCB,3,0.0962359726,0.0123939504,,"0,0962","+0,0124"
+fedbb-cbr-saja,FedBB (CBR saja),PR,3,0.7700525029,-0.0189533637,turun-4,"0,7701","-0,0190"
+fedbb-cbr-saja,FedBB (CBR saja),PAC,3,0.5384672913,0.0154480574,,"0,5385","+0,0154"
+fedbb-cbr-saja,FedBB (CBR saja),PVC,3,0.6733407586,-0.0117670997,,"0,6733","-0,0118"
+fedbb-cbr-saja,FedBB (CBR saja),LPR,3,0.0,0.0,,"0,0000","+0,0000"
+fedbb-cbr-saja,FedBB (CBR saja),LQT,3,0.3144561182,0.0756634406,naik-1,"0,3145","+0,0757"
+fedbb-cbr-saja,FedBB (CBR saja),QAb,3,0.0891177831,-0.0697256207,turun-2,"0,0891","-0,0697"
+fedbb-cbr-saja,FedBB (CBR saja),RAD,3,0.4619278855,-0.0003146565,,"0,4619","-0,0003"
+fedbb-cbr-saja,FedBB (CBR saja),SA,3,0.530421826,0.0111988059,,"0,5304","+0,0112"
+fedbb-cbr-saja,FedBB (CBR saja),SB,3,0.7090623453,-0.009233173,,"0,7091","-0,0092"
+fedbb-cbr-saja,FedBB (CBR saja),NSR,3,0.7015448617,-0.0231237132,turun-3,"0,7015","-0,0231"
+fedbb-cbr-saja,FedBB (CBR saja),STach,3,0.912515197,0.0026195951,,"0,9125","+0,0026"
+fedbb-cbr-saja,FedBB (CBR saja),TAb,3,0.4131861301,0.0222575787,,"0,4132","+0,0223"
+fedbb-cbr-saja,FedBB (CBR saja),TInv,3,0.132977404,-0.1031034353,turun-1,"0,1330","-0,1031"
